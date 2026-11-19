@@ -4,8 +4,13 @@ import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
+import Members from './pages/Members.jsx';
+import MemberForm from './pages/MemberForm.jsx';
+import MemberDetail from './pages/MemberDetail.jsx';
+import Packages from './pages/Packages.jsx';
+import Trainers from './pages/Trainers.jsx';
 
-const SECTIONS = ['members', 'packages', 'trainers', 'fees', 'accounts', 'expenses', 'reports'];
+const SECTIONS = ['fees', 'accounts', 'expenses', 'reports'];
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function App() {
@@ -20,6 +25,12 @@ export default function App() {
         }
       >
         <Route index element={<Dashboard />} />
+        <Route path="members" element={<Members />} />
+        <Route path="members/new" element={<MemberForm />} />
+        <Route path="members/:id" element={<MemberDetail />} />
+        <Route path="members/:id/edit" element={<MemberForm />} />
+        <Route path="packages" element={<Packages />} />
+        <Route path="trainers" element={<Trainers />} />
         {SECTIONS.map((s) => (
           <Route key={s} path={s} element={<ComingSoon title={titleCase(s)} />} />
         ))}
