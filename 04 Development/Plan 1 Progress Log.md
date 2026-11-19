@@ -41,6 +41,14 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - 2026-11-19: Review round 5: eviction never removes real-account counters (user:id:*), so a flood cannot reset the per-account cap; the owner is still never locked out by a full table. Persistent lockout state and a /48 new-key limit left for production hardening.
 - 2026-11-19: Design pass (frontend-design): login is a cropped yellow slab with giant Big Shoulders type beside a quiet form; sidebar uses a thin yellow active bar; dashboard leads with one yellow Cash in hand slab. Fonts: Big Shoulders Display + Hanken Grotesk (Google Fonts). Checked at 1280 and 375 wide, no overflow; 5 web tests, build ok.
 
+## Plan 2 written (2026-11-20)
+- `docs/superpowers/plans/2026-11-19-plan-2-members-and-lifecycle.md`, commit a91a97f. 16 tasks.
+- Tasks 1-3: settings table, schema (packages, trainers, members, memberships, freezes, notes), pure lifecycle rules.
+- Tasks 4-8: packages, trainers, members API, lifecycle actions (freeze, unfreeze, deactivate, reactivate, block), notes, hourly status refresh.
+- Tasks 9-15: web shared UI, Packages, Trainers, Members list, member form, member profile, routes.
+- Task 16: full verification and browser smoke test.
+- Not started yet: execution. Plans 3 (fees, accounts, expenses) and 4 (dashboard, reports, settings UI) still to write.
+
 ## Queued fixes
 - [x] Constant-time login path (auth.service.js)
 - [x] Rate limit and lockout on login, password max length (auth.routes.js)
