@@ -19,26 +19,33 @@ export default function MemberForm() {
   const [form, setForm] = useState(BLANK);
   const [packages, setPackages] = useState([]);
   const [trainers, setTrainers] = useState([]);
+  const [original, setOriginal] = useState({ trainerId: '', trainerName: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api('/packages').then((d) => setPackages(d.packages.filter((p) => p.active)));
-    api('/trainers').then((d) => setTrainers(d.trainers.filter((t) => t.status === 'active')));
+    api('/trainers').then((d) => setTrainers(d.trainers));
     if (editing) {
-      api(`/members/${id}`).then(({ member: m }) =>
+      api(`/members/${id}`).then(({ member: m }) => {
+        setOriginal({ trainerId: m.membership?.trainerId ?? '', trainerName: m.membership?.trainerName ?? '' });
         setForm({
           ...BLANK,
           name: m.name, relativeName: m.relativeName ?? '', gender: m.gender, phone: m.phone,
           nic: m.nic ?? '', address: m.address ?? '',
           heightCm: m.heightCm ?? '', weightKg: m.weightKg ?? '',
           trainerId: m.membership?.trainerId ?? '',
-        }),
-      ).catch((e) => setError(e.message));
+        });
+      }).catch((e) => setError(e.message));
     }
   }, [editing, id]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  // Active trainers, plus the member's current one even if since deactivated.
+  const trainerOptions = trainers.filter((t) => t.status === 'active' || String(t.id) === String(original.trainerId));
+  if (original.trainerId && !trainerOptions.some((t) => String(t.id) === String(original.trainerId))) {
+    trainerOptions.push({ id: original.trainerId, name: original.trainerName || `Trainer #${original.trainerId}` });
+  }
   const fitting = packages.filter((p) => p.gender === 'any' || p.gender === form.gender);
 
   function pickGender(e) {
@@ -63,10 +70,11 @@ export default function MemberForm() {
     };
     try {
       if (editing) {
-        await api(`/members/${id}`, {
-          method: 'PATCH',
-          body: { ...profile, trainerId: form.trainerId ? Number(form.trainerId) : null },
-        });
+        const body = { ...profile };
+        if (String(form.trainerId) !== String(original.trainerId)) {
+          body.trainerId = form.trainerId ? Number(form.trainerId) : null;
+        }
+        await api(`/members/${id}`, { method: 'PATCH', body });
         navigate(`/members/${id}`);
       } else {
         const { member } = await api('/members', {
@@ -140,7 +148,7 @@ export default function MemberForm() {
           <label className="field"><span>Trainer</span>
             <select className="input" value={form.trainerId} onChange={set('trainerId')}>
               <option value="">No trainer</option>
-              {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {trainerOptions.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </label>
           {!editing && (

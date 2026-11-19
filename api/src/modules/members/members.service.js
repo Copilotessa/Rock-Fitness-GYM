@@ -146,8 +146,11 @@ export async function updateMember(id, input, actorId) {
     }
     if (Object.keys(cols).length) await trx('members').where({ id }).update(cols);
 
+    // Only validate a trainer change; keeping a since-deactivated trainer is fine.
     if (input.trainerId !== undefined) {
-      await assertUsableTrainer(trx, input.trainerId);
+      if (input.trainerId !== (before.membership?.trainerId ?? null)) {
+        await assertUsableTrainer(trx, input.trainerId);
+      }
       await trx('memberships').where({ member_id: id, is_current: 1 }).update({ trainer_id: input.trainerId });
     }
     const after = await getMember(id, trx);

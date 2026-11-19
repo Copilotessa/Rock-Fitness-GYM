@@ -140,3 +140,23 @@ describe('members API: list, search, filter, stats', () => {
     });
   });
 });
+
+describe('members API: trainer edits and bad input', () => {
+  it('lets a member with a deactivated trainer be edited, but not moved to another inactive trainer', async () => {
+    const t = await tokenFor(app, 'staff');
+    const trainer = await makeTrainer();
+    const other = await makeTrainer({ name: 'Coach Two' });
+    const id = await makeMember({ trainerId: trainer });
+    await db('trainers').whereIn('id', [trainer, other]).update({ status: 'inactive' });
+
+    const same = await request(app)
+      .patch(`/api/members/${id}`).set(auth(t)).send({ phone: '03222222222', trainerId: trainer });
+    expect(same.status).toBe(200);
+    expect(same.body.member.phone).toBe('03222222222');
+    expect(same.body.member.membership.trainerId).toBe(trainer);
+
+    const moved = await request(app).patch(`/api/members/${id}`).set(auth(t)).send({ trainerId: other });
+    expect(moved.status).toBe(400);
+    expect(moved.body.error.code).toBe('INVALID_TRAINER');
+  });
+});

@@ -77,3 +77,50 @@ describe('MemberForm (add)', () => {
     expect(await screen.findByText('Choose an active package')).toBeTruthy();
   });
 });
+
+describe('MemberForm (edit)', () => {
+  const MEMBER = {
+    id: 7, name: 'Ali', gender: 'male', phone: '03011234567', relativeName: null, nic: null, address: null,
+    heightCm: null, weightKg: null, membership: { trainerId: 9, trainerName: 'Old Coach' },
+  };
+  function editRespond(path, opts) {
+    if (path === '/trainers') return Promise.resolve({ trainers: [...TRAINERS, { id: 9, name: 'Old Coach', status: 'inactive' }] });
+    if (path === '/members/7' && !opts) return Promise.resolve({ member: MEMBER });
+    if (path === '/members/7' && opts?.method === 'PATCH') return Promise.resolve({ member: MEMBER });
+    return respond(path, opts);
+  }
+  function renderEdit() {
+    h.api.mockImplementation(editRespond);
+    return render(
+      <MemoryRouter initialEntries={['/members/7/edit']}>
+        <Routes>
+          <Route path="/members/:id/edit" element={<MemberForm />} />
+          <Route path="/members/:id" element={<p>profile page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('keeps an inactive current trainer selectable and omits trainerId when unchanged', async () => {
+    const user = userEvent.setup();
+    renderEdit();
+    expect(await screen.findByRole('option', { name: 'Old Coach' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText('Trainer').value).toBe('9'));
+    await user.click(screen.getByRole('button', { name: 'Save member' }));
+    await waitFor(() => expect(screen.getByText('profile page')).toBeTruthy());
+    const patch = h.api.mock.calls.find(([, o]) => o?.method === 'PATCH');
+    expect('trainerId' in patch[1].body).toBe(false);
+  });
+
+  it('sends trainerId when the user changes it', async () => {
+    const user = userEvent.setup();
+    renderEdit();
+    await screen.findByRole('option', { name: 'Old Coach' });
+    await waitFor(() => expect(screen.getByLabelText('Trainer').value).toBe('9'));
+    await user.selectOptions(screen.getByLabelText('Trainer'), '5');
+    await user.click(screen.getByRole('button', { name: 'Save member' }));
+    await waitFor(() => expect(screen.getByText('profile page')).toBeTruthy());
+    const patch = h.api.mock.calls.find(([, o]) => o?.method === 'PATCH');
+    expect(patch[1].body.trainerId).toBe(5);
+  });
+});
