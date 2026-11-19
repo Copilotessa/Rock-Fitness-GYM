@@ -17,9 +17,13 @@ function sweep() {
   for (const [key, entry] of counters) {
     if (entry.resetAt <= now) counters.delete(key);
   }
-  while (counters.size > HARD_CAP) {
-    counters.delete(counters.keys().next().value);
-  }
+}
+
+// Group IPv6 clients by /64 (one household can own a whole /64) and unwrap IPv4-mapped addresses.
+function normalizeIp(ip = '') {
+  if (ip.startsWith('::ffff:') && ip.includes('.')) return ip.slice(7);
+  if (ip.includes(':')) return `${ip.split(':').slice(0, 4).join(':')}::/64`;
+  return ip;
 }
 
 function count(key) {
@@ -46,7 +50,8 @@ function bump(key, by) {
  * userKey must identify the account canonically (e.g. its id), not the typed text.
  * Throws 429 when over a limit; otherwise counts the attempt and returns a ticket.
  */
-export function reserveLoginAttempt(ip, userKey) {
+export function reserveLoginAttempt(rawIp, userKey) {
+  const ip = normalizeIp(rawIp);
   const keys = { ip: `ip:${ip}`, pair: `pair:${ip}|${userKey}`, user: `user:${userKey}` };
   if (
     count(keys.ip) >= MAX_PER_IP ||
@@ -56,6 +61,10 @@ export function reserveLoginAttempt(ip, userKey) {
     throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
   }
   if (counters.size > SWEEP_AT) sweep();
+  // Never evict live counters. If the table is full of unexpired entries, fail closed.
+  if (counters.size >= HARD_CAP) {
+    throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
+  }
   bump(keys.ip, 1);
   bump(keys.pair, 1);
   bump(keys.user, 1);

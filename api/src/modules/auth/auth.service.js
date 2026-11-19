@@ -20,10 +20,13 @@ export async function getUserById(id) {
   return db('users').where({ id }).first();
 }
 
-/** Canonical limiter key: the account id, so case/accent variants of a name share one bucket. */
+/**
+ * Canonical limiter key. Existing accounts use their id (case/accent variants share a bucket);
+ * unknown names get their own per-name bucket so a missing account behaves exactly like a real one.
+ */
 export async function loginKeyFor(username) {
   const row = await db('users').where({ username }).first('id');
-  return row ? `id:${row.id}` : 'unknown';
+  return row ? `id:${row.id}` : `name:${username.toLowerCase()}`;
 }
 
 export async function createUser({ username, displayName, password, role = 'staff' }) {

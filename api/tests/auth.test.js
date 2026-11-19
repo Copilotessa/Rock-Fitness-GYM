@@ -160,4 +160,15 @@ describe('login hardening', () => {
       .send({ username: 'u'.repeat(65), password: 'pass1234' });
     expect(res.status).toBe(400);
   });
+
+  it('treats unknown usernames like real ones (no shared bucket oracle)', async () => {
+    await makeUser();
+    for (let i = 0; i < 5; i += 1) {
+      await request(app).post('/api/auth/login').send({ username: 'ghost-one', password: 'wrong-pass' });
+    }
+    const sameGhost = await request(app).post('/api/auth/login').send({ username: 'ghost-one', password: 'x' });
+    const otherGhost = await request(app).post('/api/auth/login').send({ username: 'ghost-two', password: 'x' });
+    expect(sameGhost.status).toBe(429);
+    expect(otherGhost.status).toBe(401);
+  });
 });

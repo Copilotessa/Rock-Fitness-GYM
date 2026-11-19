@@ -16,9 +16,10 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 | fix | Fail-closed JWT secret (security review finding) | Done | 78f7cc3 |
 | 5-8 | Login, middleware, audit and users, owner seed | Done, 22 API tests pass (verified) | 205e2a7, 2906a3b, aaf6b7b, 23d6c66 |
 | fix | Login timing and brute-force limits | Done, 25 API tests pass | ff3ee5c |
-| fix | Limiter v2 (review round 2) | Done, 28 API tests pass | see git log |
-| 9-11 | Web scaffold, auth, layout shell | In progress (subagent) | |
-| 12 | End-to-end manual check | Pending | |
+| fix | Limiter v2 (review round 2) | Done, 28 API tests pass | d25e18a |
+| fix | Limiter v3 (review round 3) | Done, 29 API tests pass | see git log |
+| 9-11 | Web scaffold, auth, layout shell | Done, 5 web tests pass, build ok (verified) | 2f3bb8d, 5f9f453, 402768a |
+| 12 | End-to-end manual check | In progress (browser, controller) | |
 | final | Whole-implementation review | Pending | |
 
 ## Log
@@ -31,6 +32,9 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - 2026-11-19: Security review of the Task 5 commit flagged two medium issues (login timing reveals which usernames exist; no brute-force protection on login). Not touching those files while the Tasks 5-8 subagent is still editing them. Fix queued for right after it finishes: always run one bcrypt compare (dummy hash when user missing, status checked after), rate-limit `/api/auth/login` per IP and per username, cap password length at 128, with tests.
 
 - 2026-11-19: Review round 2 on the limiter, all four findings fixed: attempts are now reserved before the password check (parallel bursts cannot bypass), the limiter keys on the account id (case variants share a bucket), lockout is per IP+account (5) with a higher account-wide cap (50) so one attacker cannot lock the owner out, username max 64, and the map is swept and hard-capped at 10000 entries. 3 new tests, 28 total.
+
+- 2026-11-19: Tasks 9-11 done and verified (28 API + 5 web tests, build ok). Leftover API process from Task 8 killed (it held port 4000 with stale code).
+- 2026-11-19: Review round 3: unknown usernames now get a per-name limiter bucket (no shared-bucket oracle); full table fails closed instead of evicting live counters; IPv6 grouped by /64, IPv4-mapped unwrapped. 1 new test, 29 total.
 
 ## Queued fixes
 - [x] Constant-time login path (auth.service.js)
