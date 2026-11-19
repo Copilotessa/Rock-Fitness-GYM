@@ -2,7 +2,7 @@ import request from 'supertest';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/connection.js';
-import { resetDb, makeUser } from './helpers.js';
+import { resetDb, makeUser, loginToken } from './helpers.js';
 
 const app = createApp();
 beforeEach(resetDb);
@@ -62,5 +62,35 @@ describe('POST /api/auth/login', () => {
     await request(app).post('/api/auth/login').send({ username: 'owner', password: 'pass1234' });
     const row = await db('users').where({ username: 'owner' }).first();
     expect(row.last_login_at).not.toBeNull();
+  });
+});
+
+describe('GET /api/auth/me', () => {
+  it('returns 401 UNAUTHENTICATED without a token', async () => {
+    const res = await request(app).get('/api/auth/me');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('returns 401 for a garbage token', async () => {
+    const res = await request(app).get('/api/auth/me').set('Authorization', 'Bearer nonsense');
+    expect(res.status).toBe(401);
+  });
+
+  it('returns the current user with a valid token', async () => {
+    await makeUser();
+    const token = await loginToken(app, { username: 'owner', password: 'pass1234' });
+    const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.user.username).toBe('owner');
+    expect(res.body.user.role).toBe('owner');
+  });
+
+  it('rejects a token whose user was disabled afterwards', async () => {
+    await makeUser();
+    const token = await loginToken(app, { username: 'owner', password: 'pass1234' });
+    await db('users').where({ username: 'owner' }).update({ status: 'disabled' });
+    const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(401);
   });
 });
