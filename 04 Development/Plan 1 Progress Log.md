@@ -19,8 +19,8 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 | fix | Limiter v2 (review round 2) | Done, 28 API tests pass | d25e18a |
 | fix | Limiter v3 (review round 3) | Done, 29 API tests pass | see git log |
 | 9-11 | Web scaffold, auth, layout shell | Done, 5 web tests pass, build ok (verified) | 2f3bb8d, 5f9f453, 402768a |
-| 12 | End-to-end manual check | In progress (browser, controller) | |
-| final | Whole-implementation review | Pending | |
+| 12 | End-to-end manual check | Done: all checks pass in browser | |
+| final | Whole-implementation review | Pending (user decision on merge/next plan) | |
 
 ## Log
 - 2026-11-19: Plan 1 written. MySQL not installed locally, so started it via Docker (user approved).
@@ -35,6 +35,8 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 
 - 2026-11-19: Tasks 9-11 done and verified (28 API + 5 web tests, build ok). Leftover API process from Task 8 killed (it held port 4000 with stale code).
 - 2026-11-19: Review round 3: unknown usernames now get a per-name limiter bucket (no shared-bucket oracle); full table fails closed instead of evicting live counters; IPv6 grouped by /64, IPv4-mapped unwrapped. 1 new test, 29 total.
+
+- 2026-11-19: Task 12 passed in browser: wrong password error, owner login, dashboard, 9 nav items, session survives reload, logout, staff sees 8 items and /settings redirects home. Dev staff user `staff1` created for testing.
 
 ## Queued fixes
 - [x] Constant-time login path (auth.service.js)
