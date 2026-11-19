@@ -148,7 +148,7 @@ a { color: var(--accent); }
 .badge-trial { background: #8b5cf6; color: #fff; }
 .badge-blocked { background: #111; color: var(--danger); border: 1px solid var(--danger); }
 .page-head-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
-.page-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.page-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: flex-start; }
 .btn-sm { padding: 0.4rem 0.9rem; font-size: 0.9rem; }
 .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
 .btn-danger:hover:not(:disabled) { background: rgba(255, 90, 60, 0.12); }
