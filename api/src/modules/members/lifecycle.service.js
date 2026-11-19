@@ -64,8 +64,9 @@ export async function refreshStatuses(today = todayStr()) {
         ...statusOptions(r, r.expiry_date, settings, today),
       });
       if (next !== r.status) {
-        await trx('members').where({ id: r.id }).update({ status: next });
-        changed += 1;
+        // Guard on the status we read so a concurrent freeze/deactivate/reactivate wins.
+        const n = await trx('members').where({ id: r.id, status: r.status }).update({ status: next });
+        changed += n;
       }
     }
     return changed;

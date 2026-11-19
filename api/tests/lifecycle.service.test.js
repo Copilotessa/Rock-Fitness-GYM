@@ -33,6 +33,15 @@ describe('refreshStatuses', () => {
     expect(changed).toBe(3);
   });
 
+  it('is idempotent: a second run changes nothing and keeps frozen/inactive members', async () => {
+    const stale = await makeMember({ member: { status: 'active' }, membership: { expiry_date: '2026-11-01' } });
+    const frozen = await makeMember({ member: { status: 'frozen' }, membership: { expiry_date: '2026-11-01' } });
+    expect(await refreshStatuses('2026-12-01')).toBe(1);
+    expect(await refreshStatuses('2026-12-01')).toBe(0);
+    expect(await statusOf(stale)).toBe('expired');
+    expect(await statusOf(frozen)).toBe('frozen');
+  });
+
   it('ends a freeze whose days are up and returns the member to a computed status', async () => {
     const id = await makeMember({ member: { status: 'frozen' }, membership: { expiry_date: '2026-12-20' } });
     const ms = await db('memberships').where({ member_id: id }).first();
