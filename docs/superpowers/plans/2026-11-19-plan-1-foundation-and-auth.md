@@ -134,7 +134,7 @@ git commit -m "chore: init repo with workspaces, vault notes and design spec"
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/server.js",
+    "dev": "cross-env NODE_ENV=development node --watch src/server.js",
     "start": "node src/server.js",
     "migrate": "knex migrate:latest --knexfile knexfile.js",
     "seed:owner": "node scripts/seed-owner.js",
@@ -211,10 +211,20 @@ Edit `api/.env` and set `DB_PASSWORD` to your MySQL root password.
 import 'dotenv/config';
 
 const env = process.env.NODE_ENV || 'development';
+const DEV_ENVS = ['development', 'test'];
 
 function jwtSecret() {
-  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
-  if (env === 'production') throw new Error('JWT_SECRET is required in production');
+  const secret = process.env.JWT_SECRET;
+  if (secret) {
+    if (!DEV_ENVS.includes(process.env.NODE_ENV) && secret.length < 32) {
+      throw new Error('JWT_SECRET must be at least 32 characters outside development/test');
+    }
+    return secret;
+  }
+  // Fail closed: the fallback is allowed only when NODE_ENV is explicitly development or test.
+  if (!DEV_ENVS.includes(process.env.NODE_ENV)) {
+    throw new Error('JWT_SECRET is required (set NODE_ENV=development for local use)');
+  }
   return 'dev-secret-change-me';
 }
 
