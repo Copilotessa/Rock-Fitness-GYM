@@ -1,42 +1,74 @@
 import { AppError } from '../../shared/errors.js';
 
-// In-memory failed-login limiter (single API process is enough for one gym).
+// In-memory failed-login limiter (a single API process is enough for one gym).
+// An attempt is reserved BEFORE the password check (so parallel requests cannot
+// slip past the limit) and released again on success.
 const WINDOW_MS = 15 * 60 * 1000;
-const MAX_PER_USER = 5;
-const MAX_PER_IP = 20;
+const MAX_PER_PAIR = 5; // one IP guessing one account
+const MAX_PER_USER = 50; // all IPs together guessing one account (bounds distributed guessing)
+const MAX_PER_IP = 20; // one IP spraying many accounts
+const SWEEP_AT = 5000;
+const HARD_CAP = 10000;
 
-const failures = new Map();
+const counters = new Map();
 
-function current(key) {
-  const entry = failures.get(key);
-  if (!entry || entry.resetAt <= Date.now()) {
-    failures.delete(key);
+function sweep() {
+  const now = Date.now();
+  for (const [key, entry] of counters) {
+    if (entry.resetAt <= now) counters.delete(key);
+  }
+  while (counters.size > HARD_CAP) {
+    counters.delete(counters.keys().next().value);
+  }
+}
+
+function count(key) {
+  const entry = counters.get(key);
+  if (!entry) return 0;
+  if (entry.resetAt <= Date.now()) {
+    counters.delete(key);
     return 0;
   }
   return entry.count;
 }
 
-function bump(key) {
-  const count = current(key);
-  const existing = failures.get(key);
-  failures.set(key, { count: count + 1, resetAt: existing?.resetAt ?? Date.now() + WINDOW_MS });
+function bump(key, by) {
+  const entry = counters.get(key);
+  if (!entry || entry.resetAt <= Date.now()) {
+    if (by > 0) counters.set(key, { count: by, resetAt: Date.now() + WINDOW_MS });
+    return;
+  }
+  entry.count += by;
+  if (entry.count <= 0) counters.delete(key);
 }
 
-export function checkLoginAllowed(ip, username) {
-  if (current(`ip:${ip}`) >= MAX_PER_IP || current(`user:${username}`) >= MAX_PER_USER) {
+/**
+ * userKey must identify the account canonically (e.g. its id), not the typed text.
+ * Throws 429 when over a limit; otherwise counts the attempt and returns a ticket.
+ */
+export function reserveLoginAttempt(ip, userKey) {
+  const keys = { ip: `ip:${ip}`, pair: `pair:${ip}|${userKey}`, user: `user:${userKey}` };
+  if (
+    count(keys.ip) >= MAX_PER_IP ||
+    count(keys.pair) >= MAX_PER_PAIR ||
+    count(keys.user) >= MAX_PER_USER
+  ) {
     throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
   }
+  if (counters.size > SWEEP_AT) sweep();
+  bump(keys.ip, 1);
+  bump(keys.pair, 1);
+  bump(keys.user, 1);
+  return keys;
 }
 
-export function recordLoginFailure(ip, username) {
-  bump(`ip:${ip}`);
-  bump(`user:${username}`);
-}
-
-export function clearLoginFailures(username) {
-  failures.delete(`user:${username}`);
+/** Call after a successful login (or a non-credential error): undo the reservation. */
+export function releaseLoginAttempt(keys) {
+  bump(keys.ip, -1);
+  bump(keys.user, -1);
+  counters.delete(keys.pair);
 }
 
 export function resetLoginLimiter() {
-  failures.clear();
+  counters.clear();
 }

@@ -20,6 +20,12 @@ export async function getUserById(id) {
   return db('users').where({ id }).first();
 }
 
+/** Canonical limiter key: the account id, so case/accent variants of a name share one bucket. */
+export async function loginKeyFor(username) {
+  const row = await db('users').where({ username }).first('id');
+  return row ? `id:${row.id}` : 'unknown';
+}
+
 export async function createUser({ username, displayName, password, role = 'staff' }) {
   const passwordHash = await bcrypt.hash(password, 10);
   try {

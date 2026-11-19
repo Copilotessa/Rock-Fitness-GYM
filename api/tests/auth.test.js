@@ -132,4 +132,32 @@ describe('login hardening', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('counts parallel attempts, so a burst cannot exceed the limit', async () => {
+    await makeUser();
+    const results = await Promise.all(
+      Array.from({ length: 15 }, () =>
+        request(app).post('/api/auth/login').send({ username: 'owner', password: 'wrong-pass' }),
+      ),
+    );
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((x) => x === 401)).toHaveLength(5);
+    expect(statuses.filter((x) => x === 429)).toHaveLength(10);
+  });
+
+  it('shares one bucket across case variants of the same username', async () => {
+    await makeUser();
+    for (const name of ['Owner', 'OWNER', 'oWner', 'owneR', 'OwNeR']) {
+      await request(app).post('/api/auth/login').send({ username: name, password: 'wrong-pass' });
+    }
+    const res = await request(app).post('/api/auth/login').send({ username: 'owner', password: 'pass1234' });
+    expect(res.status).toBe(429);
+  });
+
+  it('rejects a username longer than 64 characters with 400', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'u'.repeat(65), password: 'pass1234' });
+    expect(res.status).toBe(400);
+  });
 });
