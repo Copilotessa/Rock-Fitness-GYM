@@ -57,4 +57,26 @@ describe('Members page', () => {
       expect(h.api.mock.calls.some(([p]) => p.startsWith('/members?') && p.includes('status=expired'))).toBe(true),
     );
   });
+
+  it('ignores an out-of-order response from an older search', async () => {
+    const user = userEvent.setup();
+    const slow = { ...MEMBER, id: 1, name: 'Stale Result' };
+    const fresh = { ...MEMBER, id: 2, name: 'Fresh Result' };
+    let releaseSlow;
+    h.api.mockImplementation((path) => {
+      if (path === '/members?q=a') return new Promise((r) => { releaseSlow = () => r({ members: [slow] }); });
+      if (path === '/members?q=ab') return Promise.resolve({ members: [fresh] });
+      return respond(path);
+    });
+    renderPage();
+    const box = screen.getByPlaceholderText('Search name, phone or code');
+    await user.type(box, 'a');
+    await waitFor(() => expect(h.api).toHaveBeenCalledWith('/members?q=a'));
+    await user.type(box, 'b');
+    expect(await screen.findByText('Fresh Result')).toBeTruthy();
+    releaseSlow();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Stale Result')).toBeNull();
+    expect(screen.getByText('Fresh Result')).toBeTruthy();
+  });
 });

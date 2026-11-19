@@ -37,12 +37,13 @@ export default function Members() {
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
+    let cancelled = false;
     const timer = setTimeout(() => {
       api(`/members?${params}`)
-        .then((d) => { setRows(d.members); setError(''); })
-        .catch((e) => setError(e.message));
+        .then((d) => { if (!cancelled) { setRows(d.members); setError(''); } })
+        .catch((e) => { if (!cancelled) setError(e.message); });
     }, 250);
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [q, filters]);
 
   const setFilter = (k) => (e) => setFilters({ ...filters, [k]: e.target.value });

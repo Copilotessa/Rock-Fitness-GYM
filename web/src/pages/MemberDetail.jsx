@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -16,11 +16,16 @@ export default function MemberDetail() {
   const [error, setError] = useState('');
   const [freezing, setFreezing] = useState(null); // null or { days, reason }
 
-  const load = useCallback(
-    () => api(`/members/${id}`).then((d) => setMember(d.member)).catch((e) => setError(e.message)),
-    [id],
-  );
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    setMember(null);
+    setError('');
+    setFreezing(null);
+    api(`/members/${id}`)
+      .then((d) => { if (!cancelled) setMember(d.member); })
+      .catch((e) => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, [id]);
 
   async function act(action, body) {
     setError('');
@@ -82,6 +87,7 @@ export default function MemberDetail() {
             }}
           >
             <h2>Freeze membership</h2>
+            {error && <p className="error" role="alert">{error}</p>}
             <label className="field"><span>Days</span>
               <input className="input" type="number" min="1" max="365" value={freezing.days}
                 onChange={(e) => setFreezing({ ...freezing, days: e.target.value })} />
@@ -91,7 +97,7 @@ export default function MemberDetail() {
             </label>
             <div className="form-actions">
               <button className="btn" type="submit">Freeze member</button>
-              <button className="btn btn-ghost" type="button" onClick={() => setFreezing(null)}>Cancel</button>
+              <button className="btn btn-ghost" type="button" onClick={() => { setFreezing(null); setError(''); }}>Cancel</button>
             </div>
           </form>
         </div>

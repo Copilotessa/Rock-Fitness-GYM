@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import MemberDetail from './MemberDetail.jsx';
 
 const h = vi.hoisted(() => ({ api: vi.fn(), auth: { user: { role: 'staff' } } }));
@@ -106,5 +106,40 @@ describe('MemberDetail', () => {
     await screen.findByRole('heading', { name: 'Ali Raza' });
     await user.click(screen.getByRole('tab', { name: 'Activity' }));
     expect(await screen.findByText('update')).toBeTruthy();
+  });
+
+  it('shows an action error inside the freeze dialog', async () => {
+    const user = userEvent.setup();
+    h.api.mockImplementation((path, opts) =>
+      path === '/members/7/freeze' ? Promise.reject(new Error('Owner approval needed')) : respond(path, opts),
+    );
+    renderPage();
+    await screen.findByRole('heading', { name: 'Ali Raza' });
+    await user.click(screen.getByRole('button', { name: 'Freeze' }));
+    await user.click(screen.getByRole('button', { name: 'Freeze member' }));
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByText('Owner approval needed')).toBeTruthy();
+  });
+
+  it('clears the old member while another one loads', async () => {
+    const user = userEvent.setup();
+    const other = { ...base, id: 8, name: 'Sara Khan' };
+    let release;
+    h.api.mockImplementation((path, opts) => {
+      if (path === '/members/8' && !opts) return new Promise((r) => { release = () => r({ member: other }); });
+      return respond(path, opts);
+    });
+    render(
+      <MemoryRouter initialEntries={['/members/7']}>
+        <Routes>
+          <Route path="/members/:id" element={<><MemberDetail /><Link to="/members/8">next</Link></>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { name: 'Ali Raza' });
+    await user.click(screen.getByRole('link', { name: 'next' }));
+    expect(screen.queryByRole('heading', { name: 'Ali Raza' })).toBeNull();
+    release();
+    expect(await screen.findByRole('heading', { name: 'Sara Khan' })).toBeTruthy();
   });
 });
