@@ -49,6 +49,12 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Task 16: full verification and browser smoke test.
 - Not started yet: execution. Plans 3 (fees, accounts, expenses) and 4 (dashboard, reports, settings UI) still to write.
 
+## Plan 2 built (2026-11-20, branch plan-2-members)
+- All 16 tasks done via subagents, each verified by re-running tests. 91 API tests and 30 web tests pass; web build ok.
+- Browser/API smoke test: create package, trainer and members (RF-0001 starts as trial); freeze refused on trial; deactivate then reactivate gives expired; owner block/unblock works; staff get 403 on block and package create; notes and audit trail recorded.
+- Fix: profile action buttons no longer stretch to header height.
+- Not yet done: whole-branch review, merging plan-2-members into master. Next: Plan 3 (fees, accounts, expenses).
+
 ## Queued fixes
 - [x] Constant-time login path (auth.service.js)
 - [x] Rate limit and lockout on login, password max length (auth.routes.js)
@@ -58,3 +64,9 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Two-stage per-task review was condensed: controller re-runs tests and checks commits instead.
 - Limiter is in memory: resets on API restart. Behind a reverse proxy in production set `app.set('trust proxy', 1)` or every request looks like the proxy IP.
 - A locked username blocks the real owner too for 15 minutes; accepted tradeoff for a single gym.
+
+## 2026-11-20 — Plan 2 review fixes, design pass, merge
+- Review fixes (4 commits): edit member with deactivated trainer, guarded refreshStatuses update, validated joinDate and list filters (400 instead of 500), stale-data guards on MemberDetail and Members search.
+- Design pass: back links (member profile, add/edit form), yellow hatch profile slab, status-coloured stat tiles, row accent on hover, form section markers.
+- Tests: 95 API, 35 web, build ok.
+- Queued (deferred): server timezone in todayStr, auditing of auto status changes, staff fee-override limits, month-end renewal drift, gender change vs package check, freeze-in-grace behaviour, reactivate within trial window.
