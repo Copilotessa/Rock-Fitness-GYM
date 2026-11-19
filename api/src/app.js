@@ -3,6 +3,7 @@ import cors from 'cors';
 import { AppError, errorHandler } from './shared/errors.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import usersRoutes from './modules/auth/users.routes.js';
+import trainersRoutes from './modules/trainers/trainers.routes.js';
 import packagesRoutes from './modules/packages/packages.routes.js';
 
 export function createApp() {
@@ -15,6 +16,7 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/packages', packagesRoutes);
+  app.use('/api/trainers', trainersRoutes);
   // module routers are mounted above this line
 
   app.use('/api', (req, res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
