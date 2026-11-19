@@ -11,6 +11,8 @@ const connection = (database) => ({
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database,
+  dateStrings: ['DATE'], // DATE columns come back as 'YYYY-MM-DD', never as JS Date
+  decimalNumbers: true, // DECIMAL columns come back as numbers, never as strings
 });
 
 export default {
