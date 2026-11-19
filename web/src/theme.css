@@ -303,3 +303,6 @@ select.input { appearance: auto; }
 .stack .sub.left-soon { color: var(--grace); font-weight: 600; }
 .stack .sub.left-over { color: var(--expired); font-weight: 600; }
 @media (max-width: 720px) { .who-sub span:last-child { display: none; } }
+
+/* Table header colour */
+.table th { background: var(--accent); color: var(--accent-ink); font-weight: 700; border-bottom: 0; }

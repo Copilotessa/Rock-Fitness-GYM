@@ -70,3 +70,15 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Design pass: back links (member profile, add/edit form), yellow hatch profile slab, status-coloured stat tiles, row accent on hover, form section markers.
 - Tests: 95 API, 35 web, build ok.
 - Queued (deferred): server timezone in todayStr, auditing of auto status changes, staff fee-override limits, month-end renewal drift, gender change vs package check, freeze-in-grace behaviour, reactivate within trial window.
+
+## 2026-11-20 — Design pass 2 (end of day)
+- Packages and Trainers pages now use card grids: package price as the hero figure, trainer monograms, hover lift with yellow top edge, Edit/Delete revealed on hover or focus (always visible on touch).
+- Members table redesigned: Member (avatar, name, code and phone), Package (with trainer), Expires (days left coloured amber/red), Status.
+- Table headers coloured solid yellow with black text.
+- Tests: 35 web passing, build ok. Checked visually at desktop width only; fuller grids and mobile for the new cards not yet viewed.
+- Plan 2 is merged into master. Not pushed.
+
+### Next
+- Plan 3: accounts, ledger, fees and the quick tick, expenses.
+- Plan 4: dashboard, reports, settings UI.
+- Still open: final review of whole Plan 1 implementation, deployment plan, confirm K50 connection method before phase 2, deferred Plan 2 items listed above.
