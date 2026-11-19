@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import BackLink from '../components/BackLink.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { Overview, MembershipTab, NotesTab, ActivityTab, Placeholder } from './memberTabs.jsx';
 
@@ -45,12 +46,13 @@ export default function MemberDetail() {
 
   return (
     <>
-      <div className="card">
+      <div className="profile-slab">
+        <BackLink to="/members">Members</BackLink>
         <div className="profile-head">
           <div>
             <h1 className="profile-name">{member.name}</h1>
             <p className="profile-meta">
-              <span>{member.memberCode}</span>
+              <span className="profile-code">{member.memberCode}</span>
               <StatusBadge status={member.status} />
               {member.blocked && <StatusBadge status={s} />}
               {member.membership?.expiryDate && member.membership.daysLeft !== null && (

@@ -64,3 +64,9 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Two-stage per-task review was condensed: controller re-runs tests and checks commits instead.
 - Limiter is in memory: resets on API restart. Behind a reverse proxy in production set `app.set('trust proxy', 1)` or every request looks like the proxy IP.
 - A locked username blocks the real owner too for 15 minutes; accepted tradeoff for a single gym.
+
+## 2026-11-20 — Plan 2 review fixes, design pass, merge
+- Review fixes (4 commits): edit member with deactivated trainer, guarded refreshStatuses update, validated joinDate and list filters (400 instead of 500), stale-data guards on MemberDetail and Members search.
+- Design pass: back links (member profile, add/edit form), yellow hatch profile slab, status-coloured stat tiles, row accent on hover, form section markers.
+- Tests: 95 API, 35 web, build ok.
+- Queued (deferred): server timezone in todayStr, auditing of auto status changes, staff fee-override limits, month-end renewal drift, gender change vs package check, freeze-in-grace behaviour, reactivate within trial window.

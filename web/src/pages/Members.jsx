@@ -57,7 +57,7 @@ export default function Members() {
       {stats && (
         <div className="stat-strip">
           {STAT_LABELS.map(([k, label]) => (
-            <div className="stat" key={k}>
+            <div className={`stat s-${k}`} key={k}>
               <div className="stat-label">{label}</div>
               <div className="stat-value">{stats[k]}</div>
             </div>
@@ -93,7 +93,7 @@ export default function Members() {
           <tbody>
             {rows?.map((m) => (
               <tr key={m.id}>
-                <td>{m.memberCode}</td>
+                <td className="code">{m.memberCode}</td>
                 <td><Link to={`/members/${m.id}`}>{m.name}</Link></td>
                 <td>{m.phone}</td>
                 <td>{m.membership?.packageName ?? '—'}</td>

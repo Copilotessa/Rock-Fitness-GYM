@@ -99,11 +99,15 @@ export default function MemberForm() {
 
   return (
     <>
-      <PageHeader title={editing ? 'Edit member' : 'Add member'} sub={editing ? form.name : 'New members start on a trial'} />
-      <form className="card" onSubmit={submit} style={{ maxWidth: 760 }}>
+      <PageHeader
+        title={editing ? 'Edit member' : 'Add member'}
+        sub={editing ? form.name : 'New members start on a trial'}
+        back={editing ? { to: `/members/${id}`, label: form.name || 'Member' } : { to: '/members', label: 'Members' }}
+      />
+      <form className="card form-card" onSubmit={submit}>
         {error && <p className="error">{error}</p>}
 
-        <h2 className="form-section" style={{ marginTop: 0 }}>Personal</h2>
+        <h2 className="form-section first">Personal</h2>
         <div className="form-grid">
           <label className="field"><span>Name</span>
             <input className="input" value={form.name} onChange={set('name')} required />
