@@ -4,6 +4,9 @@ import { db } from '../../db/connection.js';
 import { config } from '../../config.js';
 import { AppError } from '../../shared/errors.js';
 
+// Compared against when the username does not exist, so response time does not reveal valid usernames.
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
+
 export function publicUser(row) {
   return {
     id: row.id,
@@ -37,8 +40,8 @@ export async function createUser({ username, displayName, password, role = 'staf
 
 export async function login(username, password) {
   const user = await db('users').where({ username }).first();
-  const ok = user && user.status === 'active' && (await bcrypt.compare(password, user.password_hash));
-  if (!ok) {
+  const match = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
+  if (!user || !match || user.status !== 'active') {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid username or password');
   }
   await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });

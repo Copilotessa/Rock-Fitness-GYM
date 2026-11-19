@@ -94,3 +94,42 @@ describe('GET /api/auth/me', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('login hardening', () => {
+  it('locks a username after 5 failed attempts, even for the right password', async () => {
+    await makeUser();
+    for (let i = 0; i < 5; i += 1) {
+      const bad = await request(app)
+        .post('/api/auth/login')
+        .send({ username: 'owner', password: 'wrong-pass' });
+      expect(bad.status).toBe(401);
+    }
+    const locked = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'owner', password: 'pass1234' });
+    expect(locked.status).toBe(429);
+    expect(locked.body.error.code).toBe('TOO_MANY_ATTEMPTS');
+  });
+
+  it('a successful login clears the failure count', async () => {
+    await makeUser();
+    for (let i = 0; i < 3; i += 1) {
+      await request(app).post('/api/auth/login').send({ username: 'owner', password: 'wrong-pass' });
+    }
+    const ok = await request(app).post('/api/auth/login').send({ username: 'owner', password: 'pass1234' });
+    expect(ok.status).toBe(200);
+    for (let i = 0; i < 4; i += 1) {
+      await request(app).post('/api/auth/login').send({ username: 'owner', password: 'wrong-pass' });
+    }
+    const still = await request(app).post('/api/auth/login').send({ username: 'owner', password: 'pass1234' });
+    expect(still.status).toBe(200);
+  });
+
+  it('rejects a password longer than 128 characters with 400', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'owner', password: 'x'.repeat(129) });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});

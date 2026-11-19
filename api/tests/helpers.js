@@ -1,8 +1,10 @@
 import request from 'supertest';
 import { db } from '../src/db/connection.js';
 import { createUser } from '../src/modules/auth/auth.service.js';
+import { resetLoginLimiter } from '../src/modules/auth/loginLimiter.js';
 
 export async function resetDb() {
+  resetLoginLimiter();
   await db('audit_log').del();
   await db('users').del();
 }

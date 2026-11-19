@@ -1,0 +1,41 @@
+# Plan 1 Progress Log
+
+Plan: `docs/superpowers/plans/2026-11-19-plan-1-foundation-and-auth.md`
+Method: subagent-driven, one implementer per batch of tasks, controller verifies tests and commits.
+
+## Environment
+- Node v24.14.1, npm 11.11.0
+- MySQL 8 in Docker container `rock-mysql` (port 3306, root, empty password, dev only). Databases: `rock_fitness`, `rock_fitness_test`.
+- Restart after reboot: start Docker Desktop, then `docker start rock-mysql`.
+
+## Task status
+
+| Tasks | What | Status | Commits |
+|---|---|---|---|
+| 1-4 | Repo init, API scaffold, migrations, app skeleton | Done, 5 API tests pass | a8c9711, 2b00afb, 60acec5, ab06227 |
+| fix | Fail-closed JWT secret (security review finding) | Done | 78f7cc3 |
+| 5-8 | Login, middleware, audit and users, owner seed | Done, 22 API tests pass (verified) | 205e2a7, 2906a3b, aaf6b7b, 23d6c66 |
+| fix | Login timing and brute-force limits | Done, 25 API tests pass | see git log |
+
+| 9-11 | Web scaffold, auth, layout shell | Pending | |
+| 12 | End-to-end manual check | Pending | |
+| final | Whole-implementation review | Pending | |
+
+## Log
+- 2026-11-19: Plan 1 written. MySQL not installed locally, so started it via Docker (user approved).
+- 2026-11-19: Tasks 1-4 done by subagent, verified by controller (5 tests pass, tree clean).
+- 2026-11-19: Security review flagged hardcoded JWT fallback; fixed so it fails closed outside dev/test and needs 32+ chars elsewhere. Plan file synced.
+- 2026-11-19: Dispatched Tasks 5-8. Done and verified (22 tests). Dev owner seeded (username `owner`; password given to the user in chat only).
+- 2026-11-19: Login hardening done: constant-time bcrypt compare (dummy hash), in-memory limiter (5 failures per username, 20 per IP, 15 min window, success clears), password max 128. 3 new tests, 25 total.
+
+- 2026-11-19: Security review of the Task 5 commit flagged two medium issues (login timing reveals which usernames exist; no brute-force protection on login). Not touching those files while the Tasks 5-8 subagent is still editing them. Fix queued for right after it finishes: always run one bcrypt compare (dummy hash when user missing, status checked after), rate-limit `/api/auth/login` per IP and per username, cap password length at 128, with tests.
+
+## Queued fixes
+- [x] Constant-time login path (auth.service.js)
+- [x] Rate limit and lockout on login, password max length (auth.routes.js)
+
+## Open notes
+- The seeded dev owner password is reported by the subagent only; it is not stored in any file.
+- Two-stage per-task review was condensed: controller re-runs tests and checks commits instead.
+- Limiter is in memory: resets on API restart. Behind a reverse proxy in production set `app.set('trust proxy', 1)` or every request looks like the proxy IP.
+- A locked username blocks the real owner too for 15 minutes; accepted tradeoff for a single gym.
