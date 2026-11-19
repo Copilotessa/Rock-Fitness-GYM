@@ -2,11 +2,19 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../shared/errors.js';
 import { idParam } from '../../shared/params.js';
-import { authenticate } from '../auth/auth.middleware.js';
+import { authenticate, requireRole } from '../auth/auth.middleware.js';
 import {
   createMember, updateMember, getMember, listMembers, memberStats,
   addNote, listNotes, listMemberAudit,
 } from './members.service.js';
+import {
+  freezeMember, unfreezeMember, deactivateMember, reactivateMember, blockMember, unblockMember,
+} from './lifecycle.service.js';
+
+const freezeSchema = z.object({
+  days: z.number().int().min(1).max(365),
+  reason: z.string().trim().max(255).optional(),
+});
 
 // Empty strings become null so clearing a field in a form works.
 const optionalText = (max) =>
@@ -74,6 +82,31 @@ router.post('/:id/notes', asyncHandler(async (req, res) => {
 
 router.get('/:id/audit', asyncHandler(async (req, res) => {
   res.json({ audit: await listMemberAudit(idParam(req)) });
+}));
+
+router.post('/:id/freeze', asyncHandler(async (req, res) => {
+  const member = await freezeMember(idParam(req), freezeSchema.parse(req.body), req.user);
+  res.json({ member });
+}));
+
+router.post('/:id/unfreeze', asyncHandler(async (req, res) => {
+  res.json({ member: await unfreezeMember(idParam(req), req.user) });
+}));
+
+router.post('/:id/deactivate', asyncHandler(async (req, res) => {
+  res.json({ member: await deactivateMember(idParam(req), req.user) });
+}));
+
+router.post('/:id/reactivate', asyncHandler(async (req, res) => {
+  res.json({ member: await reactivateMember(idParam(req), req.user) });
+}));
+
+router.post('/:id/block', requireRole('owner'), asyncHandler(async (req, res) => {
+  res.json({ member: await blockMember(idParam(req), req.user) });
+}));
+
+router.post('/:id/unblock', requireRole('owner'), asyncHandler(async (req, res) => {
+  res.json({ member: await unblockMember(idParam(req), req.user) });
 }));
 
 export default router;
