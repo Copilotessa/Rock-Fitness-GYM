@@ -19,11 +19,23 @@ function sweep() {
   }
 }
 
+// First four hextets of an IPv6 address after expanding "::" (so compressed forms cannot differ).
+function expandIpv6Prefix(ip) {
+  const [head, tail = ''] = ip.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  const groups = ip.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return groups
+    .slice(0, 4)
+    .map((g) => (parseInt(g, 16) || 0).toString(16))
+    .join(':');
+}
+
 // Group IPv6 clients by /64 (one household can own a whole /64) and unwrap IPv4-mapped addresses.
 function normalizeIp(ip = '') {
   if (ip.startsWith('::ffff:') && ip.includes('.')) return ip.slice(7);
-  if (ip.includes(':')) return `${ip.split(':').slice(0, 4).join(':')}::/64`;
-  return ip;
+  if (!ip.includes(':')) return ip;
+  return `${expandIpv6Prefix(ip.split('%')[0])}::/64`;
 }
 
 function count(key) {
@@ -61,9 +73,14 @@ export function reserveLoginAttempt(rawIp, userKey) {
     throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
   }
   if (counters.size > SWEEP_AT) sweep();
-  // Never evict live counters. If the table is full of unexpired entries, fail closed.
+  // Table full of live entries: drop the oldest 10% instead of rejecting everyone (a flood from many
+  // IPs must not lock the owner out; bcrypt cost still bounds guess speed).
   if (counters.size >= HARD_CAP) {
-    throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many failed logins. Try again in 15 minutes.');
+    let drop = HARD_CAP / 10;
+    for (const key of counters.keys()) {
+      counters.delete(key);
+      if (--drop <= 0) break;
+    }
   }
   bump(keys.ip, 1);
   bump(keys.pair, 1);

@@ -26,7 +26,10 @@ export async function getUserById(id) {
  */
 export async function loginKeyFor(username) {
   const row = await db('users').where({ username }).first('id');
-  return row ? `id:${row.id}` : `name:${username.toLowerCase()}`;
+  if (row) return `id:${row.id}`;
+  // Mimic the DB's accent/case-insensitive, trailing-space-insensitive collation for unknown names.
+  const folded = username.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/ +$/, '');
+  return `name:${folded}`;
 }
 
 export async function createUser({ username, displayName, password, role = 'staff' }) {
