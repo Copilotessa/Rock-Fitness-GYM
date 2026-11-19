@@ -5,6 +5,12 @@ import { resetLoginLimiter } from '../src/modules/auth/loginLimiter.js';
 
 export async function resetDb() {
   resetLoginLimiter();
+  await db('notes').del();
+  await db('freezes').del();
+  await db('memberships').del();
+  await db('members').del();
+  await db('packages').del();
+  await db('trainers').del();
   await db('settings').del();
   await db('audit_log').del();
   await db('users').del();
