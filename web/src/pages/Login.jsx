@@ -25,8 +25,13 @@ export default function Login() {
 
   return (
     <div className="login-wrap">
-      <form className="card login-card" onSubmit={onSubmit}>
-        <h1>ROCK<span>FITNESS</span></h1>
+      <div className="login-slab">
+        <h1>ROCK FITNESS</h1>
+        <p>Members, fees and the cash book in one place.</p>
+      </div>
+      <div className="login-form-side">
+      <form className="login-card" onSubmit={onSubmit}>
+        <h2>Sign in</h2>
         {error && <p className="error">{error}</p>}
         <label className="field">
           <span>Username</span>
@@ -40,6 +45,7 @@ export default function Login() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      </div>
     </div>
   );
 }

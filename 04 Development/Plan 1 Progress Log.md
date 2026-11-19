@@ -39,6 +39,7 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - 2026-11-19: Task 12 passed in browser: wrong password error, owner login, dashboard, 9 nav items, session survives reload, logout, staff sees 8 items and /settings redirects home. Dev staff user `staff1` created for testing.
 - 2026-11-19: Review round 4: full limiter table now evicts oldest 10% instead of rejecting all logins (flood from many IPs could lock the owner out); IPv6 expanded before /64 grouping; unknown names fold accents like the DB collation. 29 tests pass. Commit 89598cb.
 - 2026-11-19: Review round 5: eviction never removes real-account counters (user:id:*), so a flood cannot reset the per-account cap; the owner is still never locked out by a full table. Persistent lockout state and a /48 new-key limit left for production hardening.
+- 2026-11-19: Design pass (frontend-design): login is a cropped yellow slab with giant Big Shoulders type beside a quiet form; sidebar uses a thin yellow active bar; dashboard leads with one yellow Cash in hand slab. Fonts: Big Shoulders Display + Hanken Grotesk (Google Fonts). Checked at 1280 and 375 wide, no overflow; 5 web tests, build ok.
 
 ## Queued fixes
 - [x] Constant-time login path (auth.service.js)

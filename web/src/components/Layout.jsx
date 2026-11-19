@@ -20,7 +20,7 @@ export default function Layout() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">ROCK<span>FITNESS</span></div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">R</span>Rock Fitness</div>
         <nav>
           {items.map((i) => (
             <NavLink
@@ -36,7 +36,7 @@ export default function Layout() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <span>{user.displayName} · {user.role}</span>
+          <span><strong>{user.displayName}</strong>, {user.role}</span>
           <button className="btn btn-ghost" onClick={logout}>Log out</button>
         </header>
         <main className="content">
