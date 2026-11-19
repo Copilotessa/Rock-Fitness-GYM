@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { AppError, errorHandler } from './shared/errors.js';
+import authRoutes from './modules/auth/auth.routes.js';
 
 export function createApp() {
   const app = express();
@@ -9,6 +10,7 @@ export function createApp() {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
+  app.use('/api/auth', authRoutes);
   // module routers are mounted above this line
 
   app.use('/api', (req, res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));

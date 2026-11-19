@@ -1,0 +1,25 @@
+import request from 'supertest';
+import { db } from '../src/db/connection.js';
+import { createUser } from '../src/modules/auth/auth.service.js';
+
+export async function resetDb() {
+  await db('audit_log').del();
+  await db('users').del();
+}
+
+export async function makeUser(overrides = {}) {
+  const user = {
+    username: 'owner',
+    displayName: 'Owner',
+    password: 'pass1234',
+    role: 'owner',
+    ...overrides,
+  };
+  const id = await createUser(user);
+  return { id, ...user };
+}
+
+export async function loginToken(app, { username, password }) {
+  const res = await request(app).post('/api/auth/login').send({ username, password });
+  return res.body.token;
+}
