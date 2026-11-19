@@ -77,7 +77,9 @@ export function reserveLoginAttempt(rawIp, userKey) {
   // IPs must not lock the owner out; bcrypt cost still bounds guess speed).
   if (counters.size >= HARD_CAP) {
     let drop = HARD_CAP / 10;
+    // Never evict real-account counters (user:id:*): the 50-per-account cap must survive a flood.
     for (const key of counters.keys()) {
+      if (key.startsWith('user:id:')) continue;
       counters.delete(key);
       if (--drop <= 0) break;
     }
