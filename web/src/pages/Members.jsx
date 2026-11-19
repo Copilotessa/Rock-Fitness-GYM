@@ -18,6 +18,13 @@ function daysLabel(m) {
   return `${d} days`;
 }
 
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+function leftTone(m) {
+  const d = m.membership?.daysLeft;
+  if (d === null || d === undefined) return 'none';
+  return d < 0 ? 'over' : d <= 7 ? 'soon' : 'ok';
+}
+
 export default function Members() {
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState({ status: '', gender: '', packageId: '', trainerId: '' });
@@ -86,20 +93,34 @@ export default function Members() {
       {error && <p className="error">{error}</p>}
 
       <div className="table-wrap">
-        <table className="table">
+        <table className="table members-table">
           <thead>
-            <tr><th>Code</th><th>Name</th><th>Phone</th><th>Package</th><th>Trainer</th><th>Expires</th><th>Left</th><th>Status</th></tr>
+            <tr><th>Member</th><th>Package</th><th>Expires</th><th>Status</th></tr>
           </thead>
           <tbody>
             {rows?.map((m) => (
               <tr key={m.id}>
-                <td className="code">{m.memberCode}</td>
-                <td><Link to={`/members/${m.id}`}>{m.name}</Link></td>
-                <td>{m.phone}</td>
-                <td>{m.membership?.packageName ?? '—'}</td>
-                <td>{m.membership?.trainerName ?? '—'}</td>
-                <td>{shortDate(m.membership?.expiryDate)}</td>
-                <td>{daysLabel(m)}</td>
+                <td>
+                  <div className="who">
+                    <span className="avatar" aria-hidden="true">{initials(m.name)}</span>
+                    <div className="who-text">
+                      <Link to={`/members/${m.id}`}>{m.name}</Link>
+                      <span className="who-sub"><span className="code">{m.memberCode}</span><span>{m.phone}</span></span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div className="stack">
+                    <span>{m.membership?.packageName ?? '—'}</span>
+                    <span className="sub">{m.membership?.trainerName ?? 'No trainer'}</span>
+                  </div>
+                </td>
+                <td>
+                  <div className="stack">
+                    <span>{shortDate(m.membership?.expiryDate)}</span>
+                    <span className={`sub left-${leftTone(m)}`}>{daysLabel(m)}</span>
+                  </div>
+                </td>
                 <td><StatusBadge status={m.status} /></td>
               </tr>
             ))}

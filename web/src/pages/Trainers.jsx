@@ -5,8 +5,7 @@ import PageHeader from '../components/PageHeader.jsx';
 
 const EMPTY = { name: '', phone: '', isPersonalTrainer: false, isGymTrainer: true, status: 'active' };
 
-const typeLabel = (t) =>
-  [t.isPersonalTrainer && 'Personal', t.isGymTrainer && 'Gym'].filter(Boolean).join(' + ') || '—';
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
 export default function Trainers() {
   const { user } = useAuth();
@@ -81,31 +80,34 @@ export default function Trainers() {
         </form>
       )}
 
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr><th>Name</th><th>Phone</th><th>Type</th><th className="num">Members</th><th>Status</th>{isOwner && <th />}</tr>
-          </thead>
-          <tbody>
-            {rows?.map((t) => (
-              <tr key={t.id}>
-                <td>{t.name}</td>
-                <td>{t.phone || '—'}</td>
-                <td>{typeLabel(t)}</td>
-                <td className="num">{t.memberCount}</td>
-                <td>{t.status === 'active' ? 'Active' : 'Inactive'}</td>
-                {isOwner && (
-                  <td className="num">
-                    <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...t })}>Edit</button>{' '}
-                    <button className="btn btn-danger btn-sm" onClick={() => remove(t)}>Delete</button>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {rows && rows.length === 0 && <p className="empty">No trainers yet.</p>}
+      <div className="tile-grid">
+        {rows?.map((t) => (
+          <article key={t.id} className={`tile trn${t.status === 'active' ? '' : ' is-off'}`}>
+            <div className="tile-top">
+              <span className="monogram" aria-hidden="true">{initials(t.name)}</span>
+              <div>
+                <h2 className="tile-name">{t.name}</h2>
+                <p className="tile-sub">{t.phone || 'No phone'}</p>
+              </div>
+            </div>
+            <div className="chips">
+              {t.isGymTrainer && <span className="chip">Gym</span>}
+              {t.isPersonalTrainer && <span className="chip chip-accent">Personal</span>}
+            </div>
+            <div className="tile-foot">
+              <span className="tile-count"><strong>{t.memberCount}</strong> members</span>
+              <span className={`dot ${t.status === 'active' ? 'dot-on' : 'dot-off'}`}>{t.status === 'active' ? 'Active' : 'Inactive'}</span>
+            </div>
+            {isOwner && (
+              <div className="tile-actions">
+                <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...t })}>Edit</button>
+                <button className="btn btn-danger btn-sm" onClick={() => remove(t)}>Delete</button>
+              </div>
+            )}
+          </article>
+        ))}
       </div>
+      {rows && rows.length === 0 && <p className="empty">No trainers yet. Add the people who coach here.</p>}
     </>
   );
 }

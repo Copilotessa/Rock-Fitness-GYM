@@ -80,32 +80,31 @@ export default function Packages() {
         </form>
       )}
 
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr><th>Name</th><th>For</th><th>Period</th><th className="num">Price</th><th className="num">Members</th><th>Status</th>{isOwner && <th />}</tr>
-          </thead>
-          <tbody>
-            {rows?.map((p) => (
-              <tr key={p.id}>
-                <td>{p.name}</td>
-                <td>{p.gender === 'any' ? 'Everyone' : p.gender === 'male' ? 'Men' : 'Women'}</td>
-                <td>{PERIOD_LABELS[p.period]}</td>
-                <td className="num">{money(p.price)}</td>
-                <td className="num">{p.memberCount}</td>
-                <td>{p.active ? 'Active' : 'Inactive'}</td>
-                {isOwner && (
-                  <td className="num">
-                    <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...p })}>Edit</button>{' '}
-                    <button className="btn btn-danger btn-sm" onClick={() => remove(p)}>Delete</button>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {rows && rows.length === 0 && <p className="empty">No packages yet.</p>}
+      <div className="tile-grid">
+        {rows?.map((p) => (
+          <article key={p.id} className={`tile pkg${p.active ? '' : ' is-off'}`}>
+            <div className="tile-top">
+              <h2 className="tile-name">{p.name}</h2>
+              <span className="chip">{p.gender === 'any' ? 'Everyone' : p.gender === 'male' ? 'Men' : 'Women'}</span>
+            </div>
+            <div className="pkg-price">
+              <span className="pkg-amount">{money(p.price)}</span>
+              <span className="pkg-period">{PERIOD_LABELS[p.period]}</span>
+            </div>
+            <div className="tile-foot">
+              <span className="tile-count"><strong>{p.memberCount}</strong> members</span>
+              <span className={`dot ${p.active ? 'dot-on' : 'dot-off'}`}>{p.active ? 'Active' : 'Inactive'}</span>
+            </div>
+            {isOwner && (
+              <div className="tile-actions">
+                <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...p })}>Edit</button>
+                <button className="btn btn-danger btn-sm" onClick={() => remove(p)}>Delete</button>
+              </div>
+            )}
+          </article>
+        ))}
       </div>
+      {rows && rows.length === 0 && <p className="empty">No packages yet. Add the plans members can join.</p>}
     </>
   );
 }
