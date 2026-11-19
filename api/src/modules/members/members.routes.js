@@ -21,6 +21,22 @@ const optionalText = (max) =>
   z.string().trim().max(max).nullable().optional().transform((v) => v || null);
 const positiveInt = z.number().int().positive();
 
+// YYYY-MM-DD that is a real calendar day (rejects 2026-02-31).
+const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => {
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}, 'Invalid date');
+
+const listSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.string().max(20).optional(),
+  gender: z.enum(['male', 'female']).optional(),
+  packageId: z.coerce.number().int().positive().optional(),
+  trainerId: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
+
 const profile = z.object({
   name: z.string().trim().min(1).max(100),
   relativeName: optionalText(100),
@@ -39,7 +55,7 @@ const createSchema = profile.extend({
   monthlyFee: z.number().min(0).optional(),
   trainerFee: z.number().min(0).default(0),
   trainerCommissionPct: z.number().min(0).max(100).default(0),
-  joinDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  joinDate: calendarDate.optional(),
 });
 
 const updateSchema = profile.partial().extend({ trainerId: positiveInt.nullable().optional() });
@@ -53,7 +69,7 @@ router.get('/stats', asyncHandler(async (req, res) => {
 }));
 
 router.get('/', asyncHandler(async (req, res) => {
-  res.json({ members: await listMembers(req.query) });
+  res.json({ members: await listMembers(listSchema.parse(req.query)) });
 }));
 
 router.post('/', asyncHandler(async (req, res) => {

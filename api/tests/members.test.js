@@ -159,4 +159,26 @@ describe('members API: trainer edits and bad input', () => {
     expect(moved.status).toBe(400);
     expect(moved.body.error.code).toBe('INVALID_TRAINER');
   });
+
+  it('rejects impossible join dates', async () => {
+    const t = await tokenFor(app, 'staff');
+    const pkg = await makePackage();
+    for (const joinDate of ['2026-02-31', '2026-13-45']) {
+      const res = await request(app).post('/api/members').set(auth(t)).send(newMember(pkg, { joinDate }));
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    const ok = await request(app).post('/api/members').set(auth(t)).send(newMember(pkg, { joinDate: '2026-02-28' }));
+    expect(ok.status).toBe(201);
+  });
+
+  it('rejects bad list filters with 400', async () => {
+    const t = await tokenFor(app, 'staff');
+    for (const qs of ['q=a&q=b', 'packageId=abc', 'trainerId=x', 'limit=abc', 'offset=-1', 'packageId=1&packageId=2']) {
+      const res = await request(app).get(`/api/members?${qs}`).set(auth(t));
+      expect(res.status, qs).toBe(400);
+      expect(res.body.error.code, qs).toBe('VALIDATION_ERROR');
+    }
+    expect((await request(app).get('/api/members?limit=10&offset=0&q=a').set(auth(t))).status).toBe(200);
+  });
 });
