@@ -12,11 +12,11 @@ describe('settings', () => {
 
   it('overrides a default and keeps the type', async () => {
     await setSetting('graceDays', 5);
-    await setSetting('renewRule', 'from_today');
+    await setSetting('staffDiscountPct', 20);
     const s = await getSettings();
     expect(s.graceDays).toBe(5);
-    expect(s.renewRule).toBe('from_today');
-    expect(s.trialDays).toBe(3);
+    expect(s.staffDiscountPct).toBe(20);
+    expect(s.lateFeeFlat).toBe(0);
   });
 
   it('ignores unknown keys when reading and rejects them when writing', async () => {

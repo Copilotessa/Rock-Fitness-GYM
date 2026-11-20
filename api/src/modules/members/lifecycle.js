@@ -46,11 +46,15 @@ export function computeStatus({ status, expiryDate, joinDate, today, graceDays, 
   return 'expired';
 }
 
-/** New expiry after a paid period. See spec section 5, "Renew". */
-export function renewedExpiry({ currentExpiry, period, today, graceDays, rule }) {
+export const CYCLE_DAYS = 30;
+
+/**
+ * New expiry after one paid package period. Fees fall due every 30 days counted from
+ * the member's start date, so the new expiry is the old expiry (or the start date for
+ * the first payment) plus 30 days per month of the package period. Never from today.
+ */
+export function nextCycleExpiry({ startDate, currentExpiry, period }) {
   const months = PERIOD_MONTHS[period];
   if (!months) throw new Error(`Unknown period: ${period}`);
-  const stillCovered = currentExpiry && diffDays(today, currentExpiry) <= graceDays;
-  const from = rule === 'from_expiry' && stillCovered ? currentExpiry : today;
-  return addMonths(from, months);
+  return addDays(currentExpiry || startDate, CYCLE_DAYS * months);
 }

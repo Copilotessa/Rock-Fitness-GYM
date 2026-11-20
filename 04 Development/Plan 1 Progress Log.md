@@ -87,3 +87,17 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Plan saved: `docs/superpowers/plans/2026-11-20-plan-3-fees-and-accounts.md` (10 tasks: 30-day cycle rule and settings, migrations, ledger and accounts, fee maths and coupons, fee service and quick tick, expenses with owner edit, fees/receipt/coupons pages, member Fees tab, accounts/ledger/expenses pages, live check).
 - Rules decided: fee paid by ticking the member; expiry = previous expiry (or start date) + 30 days x package months, never counted from payment date; admission fee on first payment only; partial payments extend expiry and leave a balance; owner edits expenses via reversing entry plus new entry (ledger never edited); owner-only reversal, waivers, coupons, bank accounts.
 - Not started. Execution approach (subagent-driven vs inline) to be chosen.
+
+## 2026-11-20 — Plan 3 built (branch plan-3-fees)
+- All 10 tasks done via subagents, each verified by re-running tests. 149 API tests and 46 web tests pass; web build ok.
+- 30-day rule: expiry = previous expiry (or start date for the first payment) + 30 days x package months, never from the payment date. Admission fee on first payment only. Partial payments extend expiry and leave a balance, paid down later by a balance payment.
+- New tables: accounts, ledger_entries (append-only), coupons, fee_payments, expense_heads, expenses.
+- API: /api/accounts, /api/coupons, /api/fees (quote, collect, collect-balance, reverse, due, expiring, stats), /api/expenses. Owner-only: reversal, waivers, coupons, bank accounts, expense edits. Staff manual discount above the limit returns NEEDS_OWNER_APPROVAL.
+- Web: Fees page with quick tick and collect dialog, coupons tab, receipt, member Fees tab, Accounts, account ledger, Expenses.
+- Live check passed (dev DB): tick RF-0001 gives receipt and expiry start+30 days; half payment for RF-0002 shows Rs 1,500 owed, then balance payment clears it; owner reversal restores "not paid yet" and posts a debit; staff adds an expense, staff edit gets 403, owner edit posts reversal plus new entry; Fees page and dialog fit at 375px with no sideways scroll.
+- Dev DB now holds test data: receipts R-00001 (reversed) to R-00003 and one expense.
+- Not yet done: whole-branch review, merge into master. Not pushed.
+
+### Next
+- Plan 4: dashboard, reports, settings UI (late fee, staff discount limit, trainer commission totals).
+- Still open: Plan 1 final review, deployment plan, K50 connection test before phase 2, deferred Plan 2 items (server timezone in todayStr, auditing auto status changes, gender change vs package, freeze in grace, reactivate within trial).

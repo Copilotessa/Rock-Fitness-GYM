@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import BackLink from '../components/BackLink.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
-import { Overview, MembershipTab, NotesTab, ActivityTab, Placeholder } from './memberTabs.jsx';
+import { Overview, MembershipTab, NotesTab, ActivityTab, Placeholder, FeesTab } from './memberTabs.jsx';
 
 const TABS = ['Overview', 'Fees', 'Membership', 'Attendance', 'Notes', 'Activity'];
 
@@ -114,7 +114,13 @@ export default function MemberDetail() {
       </div>
 
       {tab === 'Overview' && <Overview member={member} />}
-      {tab === 'Fees' && <Placeholder text="Fee collection and the member's ledger arrive with the Fees module." />}
+      {tab === 'Fees' && (
+        <FeesTab
+          memberId={id}
+          memberName={member.name}
+          onChanged={() => api(`/members/${id}`).then((d) => setMember(d.member)).catch(() => {})}
+        />
+      )}
       {tab === 'Membership' && <MembershipTab member={member} />}
       {tab === 'Attendance' && <Placeholder text="Attendance appears once the fingerprint device is connected." />}
       {tab === 'Notes' && <NotesTab memberId={id} />}
