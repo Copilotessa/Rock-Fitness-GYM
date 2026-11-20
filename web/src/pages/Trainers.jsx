@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import { money } from '../lib/format.js';
 
 const EMPTY = { name: '', phone: '', isPersonalTrainer: false, isGymTrainer: true, status: 'active' };
 
@@ -86,7 +88,7 @@ export default function Trainers() {
             <div className="tile-top">
               <span className="monogram" aria-hidden="true">{initials(t.name)}</span>
               <div>
-                <h2 className="tile-name">{t.name}</h2>
+                <h2 className="tile-name"><Link className="tile-link" to={`/trainers/${t.id}`}>{t.name}</Link></h2>
                 <p className="tile-sub">{t.phone || 'No phone'}</p>
               </div>
             </div>
@@ -96,6 +98,7 @@ export default function Trainers() {
             </div>
             <div className="tile-foot">
               <span className="tile-count"><strong>{t.memberCount}</strong> members</span>
+              {isOwner && <span className="tile-commission">Commission this month <strong>{money(t.commissionMonth)}</strong></span>}
               <span className={`dot ${t.status === 'active' ? 'dot-on' : 'dot-off'}`}>{t.status === 'active' ? 'Active' : 'Inactive'}</span>
             </div>
             {isOwner && (
