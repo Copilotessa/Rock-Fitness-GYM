@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import MemberForm from './MemberForm.jsx';
 
-const h = vi.hoisted(() => ({ api: vi.fn() }));
+const h = vi.hoisted(() => ({ api: vi.fn(), auth: { user: { role: 'owner' } } }));
 vi.mock('../api/client.js', () => ({ api: h.api }));
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => h.auth }));
 
 const PACKAGES = [
   { id: 1, name: 'Gold', gender: 'any', period: 'monthly', price: 3000, active: true },
@@ -23,6 +24,7 @@ function respond(path, opts) {
 beforeEach(() => {
   h.api.mockReset();
   h.api.mockImplementation(respond);
+  h.auth.user = { role: 'owner' };
 });
 
 function renderAdd() {
@@ -37,6 +39,27 @@ function renderAdd() {
 }
 
 describe('MemberForm (add)', () => {
+  it('hides trainer commission and does not send it for staff', async () => {
+    h.auth.user = { role: 'staff' };
+    const user = userEvent.setup();
+    renderAdd();
+    await screen.findByRole('option', { name: /Gold/ });
+    expect(screen.queryByLabelText('Trainer commission %')).toBeNull();
+    await user.type(screen.getByLabelText('Name'), 'Ali Raza');
+    await user.type(screen.getByLabelText('Phone'), '03011234567');
+    await user.selectOptions(screen.getByLabelText('Package'), '1');
+    await user.click(screen.getByRole('button', { name: 'Save member' }));
+    await waitFor(() => expect(screen.getByText('profile page')).toBeTruthy());
+    const post = h.api.mock.calls.find(([p, o]) => p === '/members' && o?.method === 'POST');
+    expect(post[1].body).not.toHaveProperty('trainerCommissionPct');
+  });
+
+  it('shows trainer commission to the owner', async () => {
+    renderAdd();
+    await screen.findByRole('option', { name: /Gold/ });
+    expect(screen.getByLabelText('Trainer commission %')).toBeTruthy();
+  });
+
   it('only offers packages that fit the chosen gender, and defaults the fee', async () => {
     const user = userEvent.setup();
     renderAdd();

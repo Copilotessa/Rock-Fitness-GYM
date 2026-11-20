@@ -1,4 +1,5 @@
-import { listMembers } from '../../members/members.service.js';
+import { AppError } from '../../../shared/errors.js';
+import { listMembers, STATUSES } from '../../members/members.service.js';
 
 const PAGE = 500;
 
@@ -17,7 +18,12 @@ export default {
     { key: 'joined', label: 'Joined', type: 'date' },
     { key: 'expiry', label: 'Expiry', type: 'date' },
   ],
-  extra: (q) => ({ status: q.status, trainerId: q.trainerId }),
+  extra: (q) => {
+    if (q.status && ![...STATUSES, 'blocked'].includes(q.status)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Unknown member status');
+    }
+    return { status: q.status, trainerId: q.trainerId };
+  },
   async run({ status, trainerId }) {
     const members = [];
     for (let offset = 0; ; offset += PAGE) {

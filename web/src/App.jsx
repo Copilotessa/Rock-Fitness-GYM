@@ -39,8 +39,22 @@ export default function App() {
         <Route path="trainers/:id" element={<TrainerDetail />} />
         <Route path="fees" element={<Fees />} />
         <Route path="fees/receipt/:id" element={<Receipt />} />
-        <Route path="accounts" element={<Accounts />} />
-        <Route path="accounts/:id" element={<AccountLedger />} />
+        <Route
+          path="accounts"
+          element={
+            <ProtectedRoute roles={['owner']}>
+              <Accounts />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="accounts/:id"
+          element={
+            <ProtectedRoute roles={['owner']}>
+              <AccountLedger />
+            </ProtectedRoute>
+          }
+        />
         <Route path="expenses" element={<Expenses />} />
         <Route path="reports" element={<Reports />} />
         <Route path="reports/:name" element={<ReportView />} />

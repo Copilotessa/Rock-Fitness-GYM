@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { PERIOD_LABELS, money } from '../lib/format.js';
 
@@ -16,6 +17,7 @@ export default function MemberForm() {
   const { id } = useParams();
   const editing = Boolean(id);
   const navigate = useNavigate();
+  const isOwner = useAuth()?.user?.role === 'owner';
   const [form, setForm] = useState(BLANK);
   const [packages, setPackages] = useState([]);
   const [trainers, setTrainers] = useState([]);
@@ -86,7 +88,7 @@ export default function MemberForm() {
             admissionFee: Number(form.admissionFee || 0),
             monthlyFee: Number(form.monthlyFee),
             trainerFee: Number(form.trainerFee || 0),
-            trainerCommissionPct: Number(form.trainerCommissionPct || 0),
+            ...(isOwner ? { trainerCommissionPct: Number(form.trainerCommissionPct || 0) } : {}),
           },
         });
         navigate(`/members/${member.id}`);
@@ -166,9 +168,11 @@ export default function MemberForm() {
               <label className="field"><span>Trainer fee</span>
                 <input className="input" type="number" min="0" value={form.trainerFee} onChange={set('trainerFee')} />
               </label>
-              <label className="field"><span>Trainer commission %</span>
-                <input className="input" type="number" min="0" max="100" value={form.trainerCommissionPct} onChange={set('trainerCommissionPct')} />
-              </label>
+              {isOwner && (
+                <label className="field"><span>Trainer commission %</span>
+                  <input className="input" type="number" min="0" max="100" value={form.trainerCommissionPct} onChange={set('trainerCommissionPct')} />
+                </label>
+              )}
             </>
           )}
         </div>

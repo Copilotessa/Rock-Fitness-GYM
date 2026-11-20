@@ -21,13 +21,15 @@ const logo = z.string().max(150_000).refine(
   'Logo must be a PNG, JPEG or WebP image',
 );
 
+const money2 = (n) => n.transform((v) => Math.round((v + Number.EPSILON) * 100) / 100);
+
 export const settingsPatchSchema = z.object({
   graceDays: z.number().int().min(0).max(30),
   trialDays: z.number().int().min(0).max(30),
   freezeDaysPerYear: z.number().int().min(0).max(365),
-  lateFeeFlat: z.number().min(0).max(100000),
-  lateFeePerDay: z.number().min(0).max(100000),
-  staffDiscountPct: z.number().min(0).max(100),
+  lateFeeFlat: money2(z.number().min(0).max(100000)),
+  lateFeePerDay: money2(z.number().min(0).max(100000)),
+  staffDiscountPct: money2(z.number().min(0).max(100)),
   gymName: z.string().trim().min(1).max(80),
   gymAddress: z.string().trim().max(200),
   gymPhone: z.string().trim().max(40),

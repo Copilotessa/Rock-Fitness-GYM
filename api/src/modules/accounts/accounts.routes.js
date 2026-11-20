@@ -20,7 +20,13 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', asyncHandler(async (req, res) => {
-  res.json({ accounts: await listAccounts() });
+  const accounts = await listAccounts();
+  // Staff only need the list to pick an account; balances are owner-level.
+  res.json({
+    accounts: req.user.role === 'owner'
+      ? accounts
+      : accounts.map(({ id, name, type, active }) => ({ id, name, type, active })),
+  });
 }));
 
 router.post('/', requireRole('owner'), asyncHandler(async (req, res) => {
@@ -28,7 +34,7 @@ router.post('/', requireRole('owner'), asyncHandler(async (req, res) => {
   res.status(201).json({ account });
 }));
 
-router.get('/:id/ledger', asyncHandler(async (req, res) => {
+router.get('/:id/ledger', requireRole('owner'), asyncHandler(async (req, res) => {
   res.json(await getLedger(idParam(req), rangeSchema.parse(req.query)));
 }));
 

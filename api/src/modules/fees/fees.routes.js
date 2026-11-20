@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../shared/errors.js';
 import { round2 } from './fees.js';
+import { hideCommissionFromStaff } from '../../shared/staffView.js';
 import { idParam } from '../../shared/params.js';
 import { authenticate, requireRole } from '../auth/auth.middleware.js';
 import {
@@ -40,8 +41,9 @@ const paymentsFilter = z.object({
 
 const router = Router();
 router.use(authenticate);
+router.use(hideCommissionFromStaff);
 
-router.get('/stats', asyncHandler(async (req, res) => res.json({ stats: await feeStats() })));
+router.get('/stats', requireRole('owner'), asyncHandler(async (req, res) => res.json({ stats: await feeStats() })));
 router.get('/due', asyncHandler(async (req, res) => res.json({ due: await listDue() })));
 router.get('/expiring', asyncHandler(async (req, res) => res.json({ expiring: await listExpiring() })));
 

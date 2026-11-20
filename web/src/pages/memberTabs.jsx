@@ -31,6 +31,7 @@ export function Overview({ member: m }) {
 }
 
 export function MembershipTab({ member: m }) {
+  const { user } = useAuth();
   const ms = m.membership;
   if (!ms) return <p className="empty">No membership.</p>;
   return (
@@ -43,7 +44,7 @@ export function MembershipTab({ member: m }) {
         <Row label="Admission fee">{money(ms.admissionFee)}</Row>
         <Row label="Monthly fee">{money(ms.monthlyFee)}</Row>
         <Row label="Trainer fee">{money(ms.trainerFee)}</Row>
-        <Row label="Trainer commission">{`${ms.trainerCommissionPct}%`}</Row>
+        {user?.role === 'owner' && <Row label="Trainer commission">{`${ms.trainerCommissionPct}%`}</Row>}
       </dl>
     </div>
   );
