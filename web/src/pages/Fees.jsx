@@ -77,7 +77,7 @@ export default function Fees() {
       <PageHeader title="Fees" sub="Tick a member when their fee is paid" />
       {error && <p className="error">{error}</p>}
       {stats && (
-        <div className="stat-strip">
+        <div className="stat-strip stat-board">
           <StatCard label="Collected today" value={money(stats.collectedToday)} lead />
           <StatCard label="Collected this month" value={money(stats.collectedMonth)} />
           <StatCard label="Due now" value={money(stats.totalDue)} />

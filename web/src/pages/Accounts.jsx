@@ -35,7 +35,7 @@ export default function Accounts() {
       </PageHeader>
       {error && <p className="error">{error}</p>}
       {rows && (
-        <div className="stat-strip">
+        <div className="stat-strip stat-board">
           <StatCard label="Cash in hand" value={money(cash?.balance)} lead />
           <StatCard label="In banks" value={money(bankTotal)} />
         </div>

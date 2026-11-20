@@ -74,7 +74,7 @@ export default function Expenses() {
       </PageHeader>
       {error && <p className="error">{error}</p>}
       {stats && (
-        <div className="stat-strip">
+        <div className="stat-strip stat-board">
           <StatCard label="Spent today" value={money(stats.today)} lead />
           <StatCard label="Spent this month" value={money(stats.month)} />
           <StatCard label="Biggest head this month" value={stats.topHead ?? '—'} />
