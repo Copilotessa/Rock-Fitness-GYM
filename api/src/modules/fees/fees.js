@@ -1,6 +1,9 @@
 // Pure fee rules. No database access. Money is rounded to 2 decimals at every step.
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
+/** Receipt number shown to members, e.g. R-00042. */
+export const receiptNo = (id) => `R-${String(id).padStart(5, '0')}`;
+
 /** Late fee: nothing within grace; after it, a flat amount plus a daily amount. */
 export function lateFeeFor({ daysOver, graceDays, flat, perDay }) {
   if (daysOver <= graceDays) return 0;
