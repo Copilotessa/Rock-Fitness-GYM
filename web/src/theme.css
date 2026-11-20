@@ -347,3 +347,14 @@ select.input { appearance: auto; }
   .stat-board .stat { min-height: 6.5rem; padding: 1rem; }
   .stat-board .stat.stat-lead { min-height: 8.5rem; }
 }
+
+/* Settings */
+.settings-form { max-width: 760px; }
+.settings-form .input, .settings-form .btn { min-height: 44px; }
+.settings-form .btn-ghost { padding: 0.5rem 1rem; }
+.settings-form .form-actions { align-items: center; flex-wrap: wrap; }
+.field-hint { display: block; margin-top: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.logo-pick { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.logo-pick .input { flex: 1; min-width: 12rem; }
+.logo-preview { width: 4rem; height: 4rem; object-fit: contain; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); flex-shrink: 0; }
+.saved-note { color: var(--ok); font-weight: 600; }

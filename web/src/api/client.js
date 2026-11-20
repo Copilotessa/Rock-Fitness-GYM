@@ -37,3 +37,22 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   return data;
 }
+
+export async function download(path, filename) {
+  const token = tokenStore.get();
+  const res = await fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (res.status === 401 && token) {
+    tokenStore.clear();
+    window.dispatchEvent(new Event('rf:unauthorized'));
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.error?.message || 'Download failed');
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

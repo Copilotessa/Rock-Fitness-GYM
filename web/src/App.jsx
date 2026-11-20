@@ -4,6 +4,7 @@ import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import ComingSoon from './pages/ComingSoon.jsx';
+import Settings from './pages/Settings.jsx';
 import Members from './pages/Members.jsx';
 import MemberForm from './pages/MemberForm.jsx';
 import MemberDetail from './pages/MemberDetail.jsx';
@@ -48,7 +49,7 @@ export default function App() {
           path="settings"
           element={
             <ProtectedRoute roles={['owner']}>
-              <ComingSoon title="Settings" />
+              <Settings />
             </ProtectedRoute>
           }
         />
