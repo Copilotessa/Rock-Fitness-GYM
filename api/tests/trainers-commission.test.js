@@ -60,9 +60,8 @@ describe('trainer commission', () => {
     expect(Object.keys(r.members[0]).sort()).toEqual(['code', 'id', 'name', 'status']);
   });
 
-  it('serves staff, 404s unknown trainers, rejects bad ranges', async () => {
-    await makeUser({ username: 'staff', displayName: 'Staff', role: 'staff' });
-    const token = await loginToken(app, { username: 'staff', password: 'pass1234' });
+  it('serves the owner, 404s unknown trainers, rejects bad ranges', async () => {
+    const token = await loginToken(app, { username: 'owner', password: 'pass1234' });
     const t1 = await makeTrainer();
     const ok = await request(app).get(`/api/trainers/${t1}/commission`).set(auth(token));
     expect(ok.status).toBe(200);

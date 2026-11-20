@@ -28,14 +28,14 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', asyncHandler(async (req, res) => {
-  res.json({ trainers: await listTrainers() });
+  res.json({ trainers: await listTrainers(undefined, { includeCommission: req.user.role === 'owner' }) });
 }));
 
 router.get('/:id', asyncHandler(async (req, res) => {
   res.json({ trainer: await getTrainer(idParam(req)) });
 }));
 
-router.get('/:id/commission', asyncHandler(async (req, res) => {
+router.get('/:id/commission', requireRole('owner'), asyncHandler(async (req, res) => {
   const { from, to } = rangeSchema.parse(req.query);
   if (from && to && from > to) throw new AppError(400, 'INVALID_RANGE', 'From must not be after to');
   res.json(await trainerCommission(idParam(req), { from, to }));

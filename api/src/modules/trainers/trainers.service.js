@@ -25,7 +25,8 @@ const toColumns = (input) => {
   return cols;
 };
 
-export async function listTrainers(today = todayStr()) {
+/** includeCommission is for owners only: staff must not see what trainers earn. */
+export async function listTrainers(today = todayStr(), { includeCommission = true } = {}) {
   const rows = await db('trainers as t')
     .leftJoin('memberships as ms', function join() {
       this.on('ms.trainer_id', 't.id').andOnVal('ms.is_current', 1);
@@ -34,6 +35,7 @@ export async function listTrainers(today = todayStr()) {
     .select('t.*')
     .count({ member_count: 'ms.id' })
     .orderBy('t.name');
+  if (!includeCommission) return rows.map(toTrainer);
   const commission = new Map(
     (await commissionRows({ from: `${today.slice(0, 7)}-01`, to: today })).map((r) => [r.trainerId, r.commission]),
   );
