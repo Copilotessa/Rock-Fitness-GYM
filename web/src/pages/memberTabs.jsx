@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import FeeDialog from '../components/FeeDialog.jsx';
 import { money, shortDate, PERIOD_LABELS } from '../lib/format.js';
 
 const Row = ({ label, children }) => (
@@ -106,5 +109,82 @@ export function ActivityTab({ memberId }) {
       </table>
       {rows && rows.length === 0 && <p className="empty">Nothing recorded yet.</p>}
     </div>
+  );
+}
+
+export function FeesTab({ memberId, memberName, onChanged }) {
+  const { user } = useAuth();
+  const isOwner = user?.role === 'owner';
+  const [data, setData] = useState(null);
+  const [ticking, setTicking] = useState(false);
+  const [error, setError] = useState('');
+
+  const load = () => api(`/fees/members/${memberId}`).then(setData).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, [memberId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const changed = async () => { await load(); onChanged?.(); };
+
+  async function reverse(p) {
+    const reason = window.prompt(`Reverse ${p.receiptNo}? Give a reason.`);
+    if (reason === null) return;
+    setError('');
+    try {
+      await api(`/fees/payments/${p.id}/reverse`, { method: 'POST', body: { reason } });
+      await changed();
+    } catch (err) { setError(err.message); }
+  }
+
+  async function payBalance() {
+    const input = window.prompt(`Amount received (owed: ${money(data.outstanding)})`, String(data.outstanding));
+    if (input === null) return;
+    setError('');
+    try {
+      await api(`/fees/members/${memberId}/collect-balance`, { method: 'POST', body: { paid: Number(input) } });
+      await changed();
+    } catch (err) { setError(err.message); }
+  }
+
+  return (
+    <>
+      {error && <p className="error">{error}</p>}
+      <div className="card" style={{ marginBottom: '1rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ flex: 1 }}>
+          <strong>{data && data.outstanding > 0 ? `${money(data.outstanding)} owed` : 'No balance owed'}</strong>
+        </div>
+        {data && data.outstanding > 0 && <button className="btn btn-ghost btn-sm" onClick={payBalance}>Collect balance</button>}
+        <button className="btn btn-sm" onClick={() => setTicking(true)}>Tick paid</button>
+      </div>
+
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Receipt</th><th>Date</th><th>Account</th><th className="num">Due</th><th className="num">Paid</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {data?.payments.map((p) => (
+              <tr key={p.id}>
+                <td><Link to={`/fees/receipt/${p.id}`}>{p.receiptNo}</Link></td>
+                <td>{shortDate(p.paidOn)}</td>
+                <td>{p.accountName}</td>
+                <td className="num">{money(p.amountDue)}</td>
+                <td className="num">{money(p.paid)}</td>
+                <td>{p.reversed ? 'Reversed' : p.kind === 'balance' ? 'Balance payment' : p.balance > 0 ? `Owes ${money(p.balance)}` : 'Paid'}</td>
+                <td className="num">
+                  {isOwner && !p.reversed && <button className="btn btn-danger btn-sm" onClick={() => reverse(p)}>Reverse</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {data && data.payments.length === 0 && <p className="empty">No payments yet. Tick the first fee when the member pays.</p>}
+      </div>
+
+      {ticking && (
+        <FeeDialog
+          memberId={memberId}
+          memberName={memberName}
+          onClose={() => setTicking(false)}
+          onDone={async () => { setTicking(false); await changed(); }}
+        />
+      )}
+    </>
   );
 }
