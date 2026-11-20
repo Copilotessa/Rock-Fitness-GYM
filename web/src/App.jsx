@@ -9,8 +9,10 @@ import MemberForm from './pages/MemberForm.jsx';
 import MemberDetail from './pages/MemberDetail.jsx';
 import Packages from './pages/Packages.jsx';
 import Trainers from './pages/Trainers.jsx';
+import Fees from './pages/Fees.jsx';
+import Receipt from './pages/Receipt.jsx';
 
-const SECTIONS = ['fees', 'accounts', 'expenses', 'reports'];
+const SECTIONS = ['accounts', 'expenses', 'reports'];
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function App() {
@@ -31,6 +33,8 @@ export default function App() {
         <Route path="members/:id/edit" element={<MemberForm />} />
         <Route path="packages" element={<Packages />} />
         <Route path="trainers" element={<Trainers />} />
+        <Route path="fees" element={<Fees />} />
+        <Route path="fees/receipt/:id" element={<Receipt />} />
         {SECTIONS.map((s) => (
           <Route key={s} path={s} element={<ComingSoon title={titleCase(s)} />} />
         ))}

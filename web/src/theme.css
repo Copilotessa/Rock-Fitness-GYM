@@ -306,3 +306,31 @@ select.input { appearance: auto; }
 
 /* Table header colour */
 .table th { background: var(--accent); color: var(--accent-ink); font-weight: 700; border-bottom: 0; }
+
+/* Plan 3: fees, receipts, accounts */
+.dialog-wide { max-width: 520px; }
+.breakdown { margin: 0 0 1rem; }
+.breakdown > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+.breakdown dt { color: var(--muted); }
+.breakdown dd { margin: 0; font-variant-numeric: tabular-nums; }
+.breakdown .breakdown-total { border-bottom: 0; padding-top: 0.75rem; }
+.breakdown .breakdown-total dt { color: var(--text); font-weight: 700; }
+.breakdown .breakdown-total dd { font: 800 1.8rem/1 var(--display); color: var(--accent); }
+.breakdown .breakdown-note dd { color: var(--ok); }
+.inline-pair { display: grid; grid-template-columns: 5rem 1fr; gap: 0.5rem; }
+.field.full { grid-column: 1 / -1; }
+.receipt { max-width: 380px; margin: 1.5rem 0; padding: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 3px 3px 3px 22px; }
+.receipt-brand { margin: 0; font: 800 2rem/1 var(--display); color: var(--accent); }
+.receipt-meta { color: var(--muted); font-size: 0.9rem; }
+.receipt-member { margin: 1rem 0; }
+.receipt-line { display: flex; justify-content: space-between; padding: 0.3rem 0; border-bottom: 1px dashed var(--border); font-variant-numeric: tabular-nums; }
+.receipt-void { color: var(--danger); font-weight: 700; }
+.no-print { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+@media print {
+  .sidebar, .topbar, .no-print { display: none !important; }
+  .shell, .main, .content { display: block; padding: 0; background: #fff; }
+  body { background: #fff; }
+  .receipt { border: 1px solid #000; background: #fff; color: #000; max-width: none; }
+  .receipt-brand { color: #000; }
+  .receipt-line { border-color: #999; }
+}
