@@ -358,3 +358,13 @@ select.input { appearance: auto; }
 .logo-pick .input { flex: 1; min-width: 12rem; }
 .logo-preview { width: 4rem; height: 4rem; object-fit: contain; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); flex-shrink: 0; }
 .saved-note { color: var(--ok); font-weight: 600; }
+
+/* Users tab */
+.users-table .row-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+.users-table .btn { min-height: 44px; }
+.chip-off { color: var(--danger); border-color: var(--danger); }
+.dialog .input, .dialog .btn, .toolbar .btn { min-height: 44px; }
+@media (max-width: 720px) {
+  .users-table .row-actions { justify-content: flex-start; }
+  .settings-form .form-actions .btn, .dialog .form-actions .btn { flex: 1; }
+}

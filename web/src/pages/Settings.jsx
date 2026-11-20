@@ -2,6 +2,7 @@ import { useState } from 'react';
 import PageHeader from '../components/PageHeader.jsx';
 import SettingsGym from './SettingsGym.jsx';
 import SettingsRules from './SettingsRules.jsx';
+import SettingsUsers from './SettingsUsers.jsx';
 
 const TABS = ['Gym', 'Rules', 'Users'];
 
@@ -17,7 +18,7 @@ export default function Settings() {
       </div>
       {tab === 'Gym' && <SettingsGym />}
       {tab === 'Rules' && <SettingsRules />}
-      {tab === 'Users' && <p className="empty">User management is coming next.</p>}
+      {tab === 'Users' && <SettingsUsers />}
     </>
   );
 }
