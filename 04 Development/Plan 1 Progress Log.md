@@ -82,3 +82,8 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Plan 3: accounts, ledger, fees and the quick tick, expenses.
 - Plan 4: dashboard, reports, settings UI.
 - Still open: final review of whole Plan 1 implementation, deployment plan, confirm K50 connection method before phase 2, deferred Plan 2 items listed above.
+
+## 2026-11-20 — Plan 3 written
+- Plan saved: `docs/superpowers/plans/2026-11-20-plan-3-fees-and-accounts.md` (10 tasks: 30-day cycle rule and settings, migrations, ledger and accounts, fee maths and coupons, fee service and quick tick, expenses with owner edit, fees/receipt/coupons pages, member Fees tab, accounts/ledger/expenses pages, live check).
+- Rules decided: fee paid by ticking the member; expiry = previous expiry (or start date) + 30 days x package months, never counted from payment date; admission fee on first payment only; partial payments extend expiry and leave a balance; owner edits expenses via reversing entry plus new entry (ledger never edited); owner-only reversal, waivers, coupons, bank accounts.
+- Not started. Execution approach (subagent-driven vs inline) to be chosen.
