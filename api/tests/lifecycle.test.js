@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  addDays, addMonths, diffDays, computeStatus, renewedExpiry, PERIOD_MONTHS,
+  addDays, addMonths, diffDays, computeStatus, nextCycleExpiry, PERIOD_MONTHS,
 } from '../src/modules/members/lifecycle.js';
 
 describe('date helpers', () => {
@@ -53,26 +53,20 @@ describe('computeStatus', () => {
   });
 });
 
-describe('renewedExpiry', () => {
-  const base = { period: 'monthly', graceDays: 3, rule: 'from_expiry' };
-
-  it('extends from the old expiry when still active', () => {
-    expect(renewedExpiry({ ...base, currentExpiry: '2026-11-25', today: '2026-11-20' })).toBe('2026-12-25');
+describe('nextCycleExpiry', () => {
+  it('first payment counts 30 days from the start date', () => {
+    expect(nextCycleExpiry({ startDate: '2026-11-20', currentExpiry: null, period: 'monthly' })).toBe('2026-12-20');
   });
 
-  it('extends from the old expiry during grace', () => {
-    expect(renewedExpiry({ ...base, currentExpiry: '2026-11-20', today: '2026-11-22' })).toBe('2026-12-20');
+  it('later payments count 30 days from the old expiry', () => {
+    expect(nextCycleExpiry({ startDate: '2026-11-20', currentExpiry: '2026-12-20', period: 'monthly' })).toBe('2027-01-19');
   });
 
-  it('starts from today once expired', () => {
-    expect(renewedExpiry({ ...base, currentExpiry: '2026-10-01', today: '2026-11-20' })).toBe('2026-12-20');
+  it('a longer package period moves on 30 days per month', () => {
+    expect(nextCycleExpiry({ startDate: '2026-11-20', currentExpiry: null, period: 'quarterly' })).toBe('2027-02-18');
   });
 
-  it('starts from today when there is no expiry yet', () => {
-    expect(renewedExpiry({ ...base, currentExpiry: null, today: '2026-11-20', period: 'quarterly' })).toBe('2027-02-20');
-  });
-
-  it('always starts from today under the from_today rule', () => {
-    expect(renewedExpiry({ ...base, rule: 'from_today', currentExpiry: '2026-11-25', today: '2026-11-20' })).toBe('2026-12-20');
+  it('rejects an unknown period', () => {
+    expect(() => nextCycleExpiry({ startDate: '2026-11-20', currentExpiry: null, period: 'weekly' })).toThrow(/Unknown period/);
   });
 });

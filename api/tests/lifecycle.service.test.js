@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/connection.js';
 import { addDays, todayStr } from '../src/modules/members/lifecycle.js';
-import { refreshStatuses, applyPaidPeriod } from '../src/modules/members/lifecycle.service.js';
+import { refreshStatuses, applyPaidPeriod, revertPaidPeriod } from '../src/modules/members/lifecycle.service.js';
 import { resetDb, tokenFor, makeMember, makePackage } from './helpers.js';
 
 const app = createApp();
@@ -56,31 +56,40 @@ describe('refreshStatuses', () => {
 });
 
 describe('applyPaidPeriod', () => {
-  it('activates a trial member: expiry = today + period', async () => {
-    const id = await makeMember({ member: { status: 'trial', join_date: today } });
-    const result = await db.transaction((trx) => applyPaidPeriod(trx, id, { today: '2026-11-20' }));
-    expect(result).toEqual({ expiryDate: '2026-12-20', status: 'active' });
+  const run = (id, t = '2026-11-20') => db.transaction((trx) => applyPaidPeriod(trx, id, { today: t }));
+
+  it('first payment: expiry = start date + 30 days, member becomes active', async () => {
+    const id = await makeMember({ member: { status: 'trial', join_date: '2026-11-20' } });
+    expect(await run(id)).toEqual({ expiryDate: '2026-12-20', expiryBefore: null, status: 'active' });
     expect(await statusOf(id)).toBe('active');
     expect(await db('audit_log').where({ entity: 'member', action: 'renew' })).toHaveLength(1);
   });
 
-  it('extends from the old expiry for an active member', async () => {
+  it('later payment extends from the old expiry, not from today', async () => {
     const id = await makeMember({ member: { status: 'active' }, membership: { expiry_date: '2026-11-25' } });
-    const result = await db.transaction((trx) => applyPaidPeriod(trx, id, { today: '2026-11-20' }));
-    expect(result.expiryDate).toBe('2026-12-25');
+    expect((await run(id)).expiryDate).toBe('2026-12-25');
   });
 
-  it('starts from today for an expired member', async () => {
+  it('a long-lapsed member needs one tick per missed cycle', async () => {
     const id = await makeMember({ member: { status: 'expired' }, membership: { expiry_date: '2026-09-01' } });
-    const result = await db.transaction((trx) => applyPaidPeriod(trx, id, { today: '2026-11-20' }));
-    expect(result.expiryDate).toBe('2026-12-20');
+    expect(await run(id)).toMatchObject({ expiryDate: '2026-10-01', status: 'expired' });
   });
 
   it('refuses frozen and inactive members', async () => {
     const frozen = await makeMember({ member: { status: 'frozen' } });
     const inactive = await makeMember({ member: { status: 'inactive' } });
-    await expect(db.transaction((trx) => applyPaidPeriod(trx, frozen))).rejects.toMatchObject({ code: 'FROZEN' });
-    await expect(db.transaction((trx) => applyPaidPeriod(trx, inactive))).rejects.toMatchObject({ code: 'INACTIVE' });
+    await expect(run(frozen)).rejects.toMatchObject({ code: 'FROZEN' });
+    await expect(run(inactive)).rejects.toMatchObject({ code: 'INACTIVE' });
+  });
+});
+
+describe('revertPaidPeriod', () => {
+  it('restores the old expiry and recomputes the status', async () => {
+    const id = await makeMember({ member: { status: 'active', join_date: '2026-11-20' }, membership: { expiry_date: '2026-12-20' } });
+    const r = await db.transaction((trx) => revertPaidPeriod(trx, id, null, { today: '2026-11-20' }));
+    expect(r).toEqual({ expiryDate: null, status: 'trial' });
+    expect(await expiryOf(id)).toBeNull();
+    expect(await db('audit_log').where({ action: 'renew_reversed' })).toHaveLength(1);
   });
 });
 

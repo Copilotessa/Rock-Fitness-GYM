@@ -2,7 +2,7 @@ import { db } from '../../db/connection.js';
 import { AppError } from '../../shared/errors.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { getSettings } from '../settings/settings.service.js';
-import { addDays, diffDays, computeStatus, renewedExpiry, todayStr } from './lifecycle.js';
+import { addDays, diffDays, computeStatus, nextCycleExpiry, todayStr } from './lifecycle.js';
 import { getMember } from './members.service.js';
 
 async function lockMember(trx, id) {
@@ -74,8 +74,9 @@ export async function refreshStatuses(today = todayStr()) {
 }
 
 /**
- * A fee for one more period was paid. Sets the new expiry and the member's status.
- * Pass the caller's transaction so the payment and the renewal commit together.
+ * A fee for one more package period was paid. Moves the expiry on by the 30-day cycle
+ * rule and sets the member's status. Pass the caller's transaction so the payment and
+ * the renewal commit together.
  */
 export async function applyPaidPeriod(trx, memberId, { today = todayStr(), actorId = null } = {}) {
   const member = await lockMember(trx, memberId);
@@ -85,12 +86,10 @@ export async function applyPaidPeriod(trx, memberId, { today = todayStr(), actor
   if (!ms) throw new AppError(409, 'NO_MEMBERSHIP', 'This member has no membership');
 
   const settings = await getSettings(trx);
-  const expiryDate = renewedExpiry({
+  const expiryDate = nextCycleExpiry({
+    startDate: ms.start_date,
     currentExpiry: ms.expiry_date,
     period: ms.period,
-    today,
-    graceDays: settings.graceDays,
-    rule: settings.renewRule,
   });
   await trx('memberships').where({ id: ms.id }).update({ expiry_date: expiryDate });
   const status = computeStatus({ status: 'active', ...statusOptions(member, expiryDate, settings, today) });
@@ -106,7 +105,31 @@ export async function applyPaidPeriod(trx, memberId, { today = todayStr(), actor
     },
     trx,
   );
-  return { expiryDate, status };
+  return { expiryDate, expiryBefore: ms.expiry_date, status };
+}
+
+/** Undo applyPaidPeriod when a payment is reversed: put the old expiry back. */
+export async function revertPaidPeriod(trx, memberId, expiryBefore, { today = todayStr(), actorId = null } = {}) {
+  const member = await lockMember(trx, memberId);
+  const ms = await currentMembership(trx, memberId);
+  if (!ms) throw new AppError(409, 'NO_MEMBERSHIP', 'This member has no membership');
+  const settings = await getSettings(trx);
+  await trx('memberships').where({ id: ms.id }).update({ expiry_date: expiryBefore });
+  const keep = ['frozen', 'inactive'].includes(member.status) ? member.status : 'active';
+  const status = computeStatus({ status: keep, ...statusOptions(member, expiryBefore, settings, today) });
+  await trx('members').where({ id: memberId }).update({ status });
+  await recordAudit(
+    {
+      actorId,
+      entity: 'member',
+      entityId: memberId,
+      action: 'renew_reversed',
+      before: { expiryDate: ms.expiry_date, status: member.status },
+      after: { expiryDate: expiryBefore, status },
+    },
+    trx,
+  );
+  return { expiryDate: expiryBefore, status };
 }
 
 export async function freezeMember(memberId, { days, reason }, actor, today = todayStr()) {
