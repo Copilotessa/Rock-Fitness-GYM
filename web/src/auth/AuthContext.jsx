@@ -15,6 +15,12 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    const onUnauthorized = () => setUser(null);
+    window.addEventListener('rf:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('rf:unauthorized', onUnauthorized);
+  }, []);
+
   const login = useCallback(async (username, password) => {
     const data = await api('/auth/login', { method: 'POST', body: { username, password } });
     tokenStore.set(data.token);

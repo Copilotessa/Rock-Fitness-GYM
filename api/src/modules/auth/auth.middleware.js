@@ -10,7 +10,7 @@ export const authenticate = asyncHandler(async (req, res, next) => {
   }
   let payload;
   try {
-    payload = jwt.verify(token, config.jwtSecret);
+    payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch {
     throw new AppError(401, 'UNAUTHENTICATED', 'Invalid or expired token');
   }

@@ -24,6 +24,11 @@ export async function api(path, { method = 'GET', body } = {}) {
   });
   const data = await res.json().catch(() => null);
 
+  if (res.status === 401 && token) {
+    // Session expired or token rejected: drop it and tell the app to log out.
+    tokenStore.clear();
+    window.dispatchEvent(new Event('rf:unauthorized'));
+  }
   if (!res.ok) {
     const err = new Error(data?.error?.message || 'Request failed');
     err.code = data?.error?.code;

@@ -9,6 +9,11 @@ if (!username || !password) {
   process.exit(1);
 }
 
+if (password.length < 8 || password.length > 100) {
+  console.error('OWNER_PASSWORD must be 8 to 100 characters.');
+  process.exit(1);
+}
+
 try {
   const existing = await db('users').where({ username }).first();
   if (existing) {

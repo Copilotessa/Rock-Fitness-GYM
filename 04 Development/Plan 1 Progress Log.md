@@ -107,3 +107,9 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Stat boards on Fees, Expenses and Accounts redesigned (1812f88).
 - 154 API and 46 web tests pass, build ok. plan-3-fees merged into master (869aaec). Not pushed.
 - Decision (user): trainer commission accrues on balance payments too, on the amount received. Done, see the commission commit below.
+
+## Plan 1 final review (2026-11-20)
+No Critical or Important findings. Fixed the cheap Minors: JWT algorithm pinned to HS256 (sign and verify), `x-powered-by` disabled, CORS restricted via `CORS_ORIGIN` (unset = open, dev only), web client clears the token and logs out on any 401, `seed-owner.js` enforces the 8-100 character password rule.
+- Deferred to the deployment plan: trust proxy hop count, helmet and production CORS, zod and react-router audit findings, graceful shutdown, refresh overlap guard, explicit `express.json` limit.
+- Deferred to Plan 4: user management endpoints (reset password, disable, change role).
+- Tests: 155 API, 46 web, build OK.

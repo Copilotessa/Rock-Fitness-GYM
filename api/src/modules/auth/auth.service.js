@@ -59,6 +59,7 @@ export async function login(username, password) {
   await db('users').where({ id: user.id }).update({ last_login_at: db.fn.now() });
   const token = jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, {
     expiresIn: config.jwtExpiresIn,
+    algorithm: 'HS256',
   });
   return { token, user: publicUser(user) };
 }
