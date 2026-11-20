@@ -323,8 +323,9 @@ export async function reversePayment(paymentId, { reason } = {}, actor, today = 
   return getPayment(paymentId);
 }
 
-export async function listPayments({ memberId, from, to, limit = 100 } = {}) {
+export async function listPayments({ memberId, from, to, limit = 100, excludeReversed = false } = {}) {
   const q = paymentQuery().orderBy('fp.id', 'desc').limit(Math.min(Number(limit) || 100, 500));
+  if (excludeReversed) q.whereNull('fp.reversed_at');
   if (memberId) q.where('fp.member_id', memberId);
   if (from) q.where('fp.paid_on', '>=', from);
   if (to) q.where('fp.paid_on', '<=', to);
