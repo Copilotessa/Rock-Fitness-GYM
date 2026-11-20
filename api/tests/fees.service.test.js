@@ -186,6 +186,16 @@ describe('collectBalance', () => {
     expect(await expiryOf(id)).toBe('2026-12-20');
     await expect(collectBalance(id, { paid: 5000 }, staff, D)).rejects.toMatchObject({ code: 'OVERPAID' });
   });
+
+  it('accrues the trainer commission on the amount received', async () => {
+    const trainerId = await makeTrainer();
+    const id = await newMember({ admission_fee: 0, trainer_fee: 0, trainer_commission_pct: 10 });
+    await db('memberships').where({ member_id: id }).update({ trainer_id: trainerId });
+    const first = await collectFee(id, { paid: 1000 }, staff, D);
+    const bal = await collectBalance(id, { paid: 500 }, staff, D);
+    expect(first.commission).toBe(100);
+    expect(bal.commission).toBe(50);
+  });
 });
 
 describe('reversePayment', () => {

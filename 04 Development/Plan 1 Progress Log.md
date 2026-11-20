@@ -106,4 +106,4 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 - Whole-branch review found 4 important issues, all fixed in b78522e: reversing a payment from an old membership (now 409 OLD_MEMBERSHIP), reversal now takes the member lock first, double-submit guard via expectedExpiry (409 STALE_QUOTE), and 100% discount/coupon payments with Rs 0 now allowed. Minor fixes: totalDue no longer counts not-yet-due cycles, real calendar-date validation, sub-cent amounts rejected.
 - Stat boards on Fees, Expenses and Accounts redesigned (1812f88).
 - 154 API and 46 web tests pass, build ok. plan-3-fees merged into master (869aaec). Not pushed.
-- Open decision: trainer commission is only recorded at tick time, not on later balance payments. Settle before the commission reports in Plan 4.
+- Decision (user): trainer commission accrues on balance payments too, on the amount received. Done, see the commission commit below.
