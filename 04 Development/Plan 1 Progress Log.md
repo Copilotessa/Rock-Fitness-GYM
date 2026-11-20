@@ -101,3 +101,9 @@ Method: subagent-driven, one implementer per batch of tasks, controller verifies
 ### Next
 - Plan 4: dashboard, reports, settings UI (late fee, staff discount limit, trainer commission totals).
 - Still open: Plan 1 final review, deployment plan, K50 connection test before phase 2, deferred Plan 2 items (server timezone in todayStr, auditing auto status changes, gender change vs package, freeze in grace, reactivate within trial).
+
+## 2026-11-20 — Plan 3 reviewed and merged
+- Whole-branch review found 4 important issues, all fixed in b78522e: reversing a payment from an old membership (now 409 OLD_MEMBERSHIP), reversal now takes the member lock first, double-submit guard via expectedExpiry (409 STALE_QUOTE), and 100% discount/coupon payments with Rs 0 now allowed. Minor fixes: totalDue no longer counts not-yet-due cycles, real calendar-date validation, sub-cent amounts rejected.
+- Stat boards on Fees, Expenses and Accounts redesigned (1812f88).
+- 154 API and 46 web tests pass, build ok. plan-3-fees merged into master (869aaec). Not pushed.
+- Open decision: trainer commission is only recorded at tick time, not on later balance payments. Settle before the commission reports in Plan 4.
