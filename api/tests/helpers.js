@@ -5,6 +5,13 @@ import { resetLoginLimiter } from '../src/modules/auth/loginLimiter.js';
 
 export async function resetDb() {
   resetLoginLimiter();
+  await db('ledger_entries').del();
+  await db('expenses').del();
+  await db('expense_heads').del();
+  await db('fee_payments').del();
+  await db('coupons').del();
+  await db('accounts').del();
+  await db('accounts').insert({ name: 'Cash book', type: 'cash' });
   await db('notes').del();
   await db('freezes').del();
   await db('memberships').del();
@@ -74,5 +81,24 @@ export async function makeMember({ packageId, trainerId = null, member = {}, mem
     monthly_fee: 2000,
     ...membership,
   });
+  return id;
+}
+
+export async function cashAccountId() {
+  return (await db('accounts').where({ type: 'cash' }).first()).id;
+}
+
+export async function makeBankAccount(overrides = {}) {
+  const [id] = await db('accounts').insert({ name: 'HBL Current', type: 'bank', opening_balance: 0, ...overrides });
+  return id;
+}
+
+export async function makeCoupon(overrides = {}) {
+  const [id] = await db('coupons').insert({ code: 'HALF', type: 'percent', value: 50, ...overrides });
+  return id;
+}
+
+export async function makeHead(name = 'Rent') {
+  const [id] = await db('expense_heads').insert({ name });
   return id;
 }
