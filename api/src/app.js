@@ -14,9 +14,9 @@ import expensesRoutes from './modules/expenses/expenses.routes.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-// CORS_ORIGIN: comma-separated allowed origins; unset allows any (dev only).
-const corsOrigins = process.env.CORS_ORIGIN?.split(',').map((s) => s.trim()).filter(Boolean);
-app.use(cors(corsOrigins?.length ? { origin: corsOrigins } : undefined));
+  // CORS_ORIGIN: comma-separated allowed origins; unset allows any (dev only).
+  const corsOrigins = process.env.CORS_ORIGIN?.split(',').map((s) => s.trim()).filter(Boolean);
+  app.use(cors(corsOrigins?.length ? { origin: corsOrigins } : undefined));
   app.use(express.json());
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));

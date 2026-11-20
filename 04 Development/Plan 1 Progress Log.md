@@ -113,3 +113,9 @@ No Critical or Important findings. Fixed the cheap Minors: JWT algorithm pinned 
 - Deferred to the deployment plan: trust proxy hop count, helmet and production CORS, zod and react-router audit findings, graceful shutdown, refresh overlap guard, explicit `express.json` limit.
 - Deferred to Plan 4: user management endpoints (reset password, disable, change role).
 - Tests: 155 API, 46 web, build OK.
+
+## Plan 4 planned (2026-11-20)
+- Plan written: `docs/superpowers/plans/2026-11-20-plan-4-dashboard-reports-settings.md` (11 tasks).
+- Scope: settings API and page (all spec settings, logo), user management, reports engine (7 reports, Excel and print), trainer commission, dashboard, receipt gym details.
+- Deferred: lifecycle odds and ends, deployment hardening, K50 device.
+- Status: not started, awaiting execution choice (subagent-driven preferred).
