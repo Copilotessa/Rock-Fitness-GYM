@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../shared/errors.js';
+import { round2 } from './fees.js';
 import { idParam } from '../../shared/params.js';
 import { authenticate, requireRole } from '../auth/auth.middleware.js';
 import {
@@ -8,18 +9,24 @@ import {
   memberFees, listDue, listExpiring, feeStats,
 } from './fees.service.js';
 
-const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// YYYY-MM-DD that is a real calendar day (rejects 2026-02-31).
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => {
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}, 'Invalid date');
+const money = (max) => z.number().max(max).refine((v) => round2(v) > 0, 'Amount must be at least 0.01');
 const collectSchema = z.object({
-  paid: z.number().min(0).max(10_000_000).optional(),
+  paid: z.number().min(0).max(10_000_000).refine((v) => v === 0 || round2(v) > 0, 'Amount must be at least 0.01').optional(),
+  expectedExpiry: dateStr.nullable().optional(),
   accountId: z.number().int().positive().optional(),
-  discount: z.object({ kind: z.enum(['percent', 'flat']), value: z.number().positive().max(10_000_000) }).optional(),
+  discount: z.object({ kind: z.enum(['percent', 'flat']), value: money(10_000_000) }).optional(),
   couponCode: z.string().trim().min(1).max(40).optional(),
   waiveLateFee: z.boolean().optional(),
   waiveBalance: z.boolean().optional(),
   note: z.string().trim().max(255).optional(),
 });
 const balanceSchema = z.object({
-  paid: z.number().positive().max(10_000_000).optional(),
+  paid: money(10_000_000).optional(),
   accountId: z.number().int().positive().optional(),
   note: z.string().trim().max(255).optional(),
 });

@@ -72,4 +72,18 @@ describe('fees API', () => {
   it('needs a login', async () => {
     expect((await request(app).get('/api/fees/due')).status).toBe(401);
   });
+
+  it('rejects impossible dates and sub-cent amounts with 400', async () => {
+    const t = await tokenFor(app, 'owner');
+    const id = await newMember();
+    const bad = await request(app).get('/api/fees/payments?from=2026-02-31').set(auth(t));
+    expect(bad.status).toBe(400);
+    expect((await request(app).get('/api/expenses?to=2026-02-31').set(auth(t))).status).toBe(400);
+    expect((await request(app).get('/api/accounts/1/ledger?from=2026-02-31').set(auth(t))).status).toBe(400);
+    const cent = await request(app).post(`/api/fees/members/${id}/collect`).set(auth(t))
+      .send({ discount: { kind: 'flat', value: 0.001 } });
+    expect(cent.status).toBe(400);
+    const sub = await request(app).post(`/api/fees/members/${id}/collect`).set(auth(t)).send({ paid: 0.001 });
+    expect(sub.status).toBe(400);
+  });
 });

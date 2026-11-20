@@ -5,7 +5,7 @@ import { getSettings } from '../settings/settings.service.js';
 import { addDays, diffDays, computeStatus, nextCycleExpiry, todayStr } from './lifecycle.js';
 import { getMember } from './members.service.js';
 
-async function lockMember(trx, id) {
+export async function lockMember(trx, id) {
   const row = await trx('members').where({ id }).forUpdate().first();
   if (!row) throw new AppError(404, 'NOT_FOUND', 'Member not found');
   return row;

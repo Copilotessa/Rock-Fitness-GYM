@@ -3,7 +3,7 @@ import { AppError } from '../../shared/errors.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { getSettings } from '../settings/settings.service.js';
 import { diffDays, nextCycleExpiry, todayStr } from '../members/lifecycle.js';
-import { applyPaidPeriod, revertPaidPeriod } from '../members/lifecycle.service.js';
+import { applyPaidPeriod, revertPaidPeriod, lockMember } from '../members/lifecycle.service.js';
 import { memberQuery, toMember, getMember } from '../members/members.service.js';
 import { postEntry } from '../accounts/ledger.service.js';
 import { resolveAccountId } from '../accounts/accounts.service.js';
@@ -160,9 +160,12 @@ export async function collectFee(memberId, input, actor, today = todayStr()) {
   const id = await db.transaction(async (trx) => {
     const b = await buildCharge(trx, memberId, input, actor, today);
     const { charge } = b;
+    if (input.expectedExpiry !== undefined && input.expectedExpiry !== (b.ms.expiry_date ?? null)) {
+      throw new AppError(409, 'STALE_QUOTE', "This member's fee was just updated. Reload and try again.");
+    }
     const paid = round2(input.paid ?? charge.amountDue);
     if (paid > charge.amountDue) throw new AppError(400, 'OVERPAID', `The amount due is ${charge.amountDue}`);
-    if (paid <= 0 && !input.waiveBalance) throw new AppError(400, 'NOTHING_PAID', 'Enter the amount received');
+    if (paid <= 0 && charge.amountDue > 0 && !input.waiveBalance) throw new AppError(400, 'NOTHING_PAID', 'Enter the amount received');
     let waived = 0;
     let balance = round2(charge.amountDue - paid);
     if (input.waiveBalance) {
@@ -268,8 +271,10 @@ export async function collectBalance(memberId, input, actor, today = todayStr())
 export async function reversePayment(paymentId, { reason } = {}, actor, today = todayStr()) {
   requireOwner(actor);
   await db.transaction(async (trx) => {
+    const head = await trx('fee_payments').where({ id: paymentId }).first();
+    if (!head) throw new AppError(404, 'NOT_FOUND', 'Payment not found');
+    await lockMember(trx, head.member_id);
     const p = await trx('fee_payments').where({ id: paymentId }).forUpdate().first();
-    if (!p) throw new AppError(404, 'NOT_FOUND', 'Payment not found');
     if (p.reversed_at) throw new AppError(409, 'ALREADY_REVERSED', 'This payment was already reversed');
 
     if (p.kind === 'cycle') {
@@ -280,6 +285,9 @@ export async function reversePayment(paymentId, { reason } = {}, actor, today = 
         .first();
       if (later) throw new AppError(409, 'NOT_LATEST', 'Reverse the member\'s newer payments first');
       const ms = await trx('memberships').where({ id: p.membership_id }).first();
+      if (!ms || !ms.is_current) {
+        throw new AppError(409, 'OLD_MEMBERSHIP', 'This payment belongs to a previous membership, so it cannot be reversed');
+      }
       if (ms.expiry_date !== p.cycle_to) {
         throw new AppError(409, 'EXPIRY_CHANGED', 'The expiry changed after this payment (for example a freeze), so it cannot be reversed');
       }
@@ -375,7 +383,7 @@ export async function feeStats(today = todayStr()) {
     collectedToday: await sumPaid(today, today),
     collectedMonth: await sumPaid(monthStart, today),
     dueCount: due.length,
-    totalDue: round2(due.reduce((s, d) => s + d.amountDue + d.outstanding, 0)),
+    totalDue: round2(due.reduce((s, d) => s + (d.firstPayment || d.daysOver >= 0 ? d.amountDue : 0) + d.outstanding, 0)),
     expiringSoon: (await listExpiring(today)).length,
   };
 }

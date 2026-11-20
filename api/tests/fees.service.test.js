@@ -4,6 +4,7 @@ import { setSetting } from '../src/modules/settings/settings.service.js';
 import {
   quoteFee, collectFee, collectBalance, reversePayment, memberFees, listDue, feeStats,
 } from '../src/modules/fees/fees.service.js';
+import { deactivateMember, reactivateMember } from '../src/modules/members/lifecycle.service.js';
 import { resetDb, makeUser, makeMember, makeTrainer, makeCoupon, cashAccountId, makeBankAccount } from './helpers.js';
 
 const D = '2026-11-20';
@@ -137,6 +138,35 @@ describe('discounts and waivers', () => {
   });
 });
 
+describe('collectFee guards', () => {
+  it('rejects a second collect with the same expectedExpiry', async () => {
+    const id = await newMember();
+    const q = await quoteFee(id, {}, staff, D);
+    await collectFee(id, { expectedExpiry: q.currentExpiry }, staff, D);
+    await expect(collectFee(id, { expectedExpiry: q.currentExpiry }, staff, D))
+      .rejects.toMatchObject({ status: 409, code: 'STALE_QUOTE', message: "This member's fee was just updated. Reload and try again." });
+    expect(await db('fee_payments')).toHaveLength(1);
+  });
+
+  it('allows paying 0 when a 100% discount makes the amount due 0', async () => {
+    const id = await newMember();
+    const p = await collectFee(id, { paid: 0, discount: { kind: 'percent', value: 100 } }, owner, D);
+    expect(p).toMatchObject({ amountDue: 0, paid: 0, balance: 0 });
+    expect(await expiryOf(id)).toBe('2026-12-20');
+    await expect(collectFee(await newMember(), { paid: 0 }, staff, D)).rejects.toMatchObject({ code: 'NOTHING_PAID' });
+  });
+
+  it('totalDue ignores members who are not yet due', async () => {
+    const id = await newMember();
+    await collectFee(id, {}, staff, D);
+    await newMember({ admission_fee: 0 });
+    const paidUp = await newMember();
+    await collectFee(paidUp, { paid: 1000 }, staff, D);
+    const stats = await feeStats(D);
+    expect(stats.totalDue).toBe(2000 + 1500);
+  });
+});
+
 describe('quoteFee', () => {
   it('previews the charge and writes nothing', async () => {
     const id = await newMember();
@@ -191,6 +221,18 @@ describe('reversePayment', () => {
     const p = await collectFee(id, { paid: 1000 }, staff, D);
     await collectBalance(id, { paid: 1500 }, staff, D);
     await expect(reversePayment(p.id, {}, owner, D)).rejects.toMatchObject({ code: 'BALANCE_SETTLED' });
+  });
+
+  it('cannot reverse a payment from a previous membership', async () => {
+    const id = await newMember();
+    const p = await collectFee(id, {}, staff, D);
+    await deactivateMember(id, owner);
+    await reactivateMember(id, owner, D);
+    const before = await db('memberships').where({ member_id: id, is_current: 1 }).first();
+    await expect(reversePayment(p.id, {}, owner, D)).rejects.toMatchObject({ status: 409 });
+    const after = await db('memberships').where({ member_id: id, is_current: 1 }).first();
+    expect(after.expiry_date).toBe(before.expiry_date);
+    expect((await db('fee_payments').where({ id: p.id }).first()).reversed_at).toBeNull();
   });
 
   it('gives a coupon use back', async () => {

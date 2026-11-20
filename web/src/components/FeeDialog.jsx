@@ -28,6 +28,7 @@ export default function FeeDialog({ memberId, memberName, onClose, onDone }) {
   };
   const collectBody = () => {
     const b = priceBody();
+    if (quote) b.expectedExpiry = quote.currentExpiry ?? null;
     if (f.paid !== '') b.paid = Number(f.paid);
     if (f.accountId) b.accountId = Number(f.accountId);
     if (f.waiveBalance) b.waiveBalance = true;

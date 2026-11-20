@@ -50,7 +50,7 @@ describe('Fees page', () => {
     const confirm = await screen.findByRole('button', { name: 'Collect Rs 2,500' });
     await user.click(confirm);
     await waitFor(() =>
-      expect(h.api).toHaveBeenCalledWith('/fees/members/7/collect', { method: 'POST', body: {} }),
+      expect(h.api).toHaveBeenCalledWith('/fees/members/7/collect', { method: 'POST', body: { expectedExpiry: '2026-11-10' } }),
     );
   });
 
@@ -64,7 +64,7 @@ describe('Fees page', () => {
     await user.type(screen.getByLabelText('Amount received'), '1000');
     await user.click(screen.getByRole('button', { name: 'Collect Rs 1,000' }));
     await waitFor(() =>
-      expect(h.api).toHaveBeenCalledWith('/fees/members/7/collect', { method: 'POST', body: { paid: 1000 } }),
+      expect(h.api).toHaveBeenCalledWith('/fees/members/7/collect', { method: 'POST', body: { expectedExpiry: '2026-11-10', paid: 1000 } }),
     );
   });
 
