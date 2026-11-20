@@ -3,10 +3,13 @@ import { todayStr } from '../members/lifecycle.js';
 import memberList from './definitions/member-list.js';
 import dues from './definitions/dues.js';
 import expiring from './definitions/expiring.js';
-// the four financial definitions are added in Task 4
+import dailySales from './definitions/daily-sales.js';
+import trainerCommission from './definitions/trainer-commission.js';
+import expenseSummary from './definitions/expense-summary.js';
+import cashBankLedger from './definitions/cash-bank-ledger.js';
 
 // each definition: { name, title, ownerOnly, usesRange, columns, extra?(query), run(params, today) -> { rows, totals } }
-export const REPORTS = [memberList, dues, expiring];
+export const REPORTS = [dailySales, dues, expiring, trainerCommission, memberList, cashBankLedger, expenseSummary];
 
 export const listReports = (role) =>
   REPORTS.filter((r) => !r.ownerOnly || role === 'owner').map(({ name, title, usesRange, ownerOnly }) => ({
