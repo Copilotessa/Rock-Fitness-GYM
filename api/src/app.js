@@ -7,6 +7,7 @@ import membersRoutes from './modules/members/members.routes.js';
 import trainersRoutes from './modules/trainers/trainers.routes.js';
 import packagesRoutes from './modules/packages/packages.routes.js';
 import accountsRoutes from './modules/accounts/accounts.routes.js';
+import couponsRoutes from './modules/fees/coupons.routes.js';
 
 export function createApp() {
   const app = express();
@@ -21,6 +22,7 @@ export function createApp() {
   app.use('/api/trainers', trainersRoutes);
   app.use('/api/members', membersRoutes);
   app.use('/api/accounts', accountsRoutes);
+  app.use('/api/coupons', couponsRoutes);
   // module routers are mounted above this line
 
   app.use('/api', (req, res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
