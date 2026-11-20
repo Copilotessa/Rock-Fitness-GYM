@@ -10,6 +10,7 @@ import accountsRoutes from './modules/accounts/accounts.routes.js';
 import couponsRoutes from './modules/fees/coupons.routes.js';
 import feesRoutes from './modules/fees/fees.routes.js';
 import expensesRoutes from './modules/expenses/expenses.routes.js';
+import settingsRoutes from './modules/settings/settings.routes.js';
 
 export function createApp() {
   const app = express();
@@ -17,7 +18,7 @@ export function createApp() {
   // CORS_ORIGIN: comma-separated allowed origins; unset allows any (dev only).
   const corsOrigins = process.env.CORS_ORIGIN?.split(',').map((s) => s.trim()).filter(Boolean);
   app.use(cors(corsOrigins?.length ? { origin: corsOrigins } : undefined));
-  app.use(express.json());
+  app.use(express.json({ limit: '300kb' }));
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
@@ -30,6 +31,7 @@ export function createApp() {
   app.use('/api/coupons', couponsRoutes);
   app.use('/api/fees', feesRoutes);
   app.use('/api/expenses', expensesRoutes);
+  app.use('/api/settings', settingsRoutes);
   // module routers are mounted above this line
 
   app.use('/api', (req, res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
