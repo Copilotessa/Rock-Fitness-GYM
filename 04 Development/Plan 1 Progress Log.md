@@ -129,3 +129,4 @@ No Critical or Important findings. Fixed the cheap Minors: JWT algorithm pinned 
 - Not checked in a browser: staff role, Excel download click, print preview, saving a setting and reloading, Users tab actions.
 - Final review follow-up (258a1ad): staff lockdown. Found that older Plan 3 endpoints still showed staff cash/bank balances, ledgers, monthly totals and trainer commission. Now: account ledger and /fees/stats owner-only; staff account list has no balances; staff expense stats show today only; commission amounts and percentages stripped from staff responses and staff cannot set the percentage; Accounts hidden and route-guarded for staff. Also: member-list report rejects unknown status (400), settings amounts rounded to 2 decimals.
 - Final counts: 228 API and 81 web tests pass, build ok. Staff dashboard still shows today's collected and total dues (kept, spec only makes the "full dashboard" owner-only).
+- Plan 4 merged into master (460fe61). Not pushed.
