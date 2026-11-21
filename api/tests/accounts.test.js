@@ -20,7 +20,7 @@ describe('ledger', () => {
 
 describe('accounts API', () => {
   it('lists the cash book and bank accounts with balances', async () => {
-    const t = await tokenFor(app, 'staff');
+    const t = await tokenFor(app, 'owner');
     const cash = await cashAccountId();
     await postEntry(db, { accountId: cash, date: '2026-11-20', credit: 700, description: 'in', sourceType: 'payment', sourceId: 1 });
     const res = await request(app).get('/api/accounts').set(auth(t));
@@ -39,7 +39,7 @@ describe('accounts API', () => {
   });
 
   it('shows the ledger for a date range with a running balance', async () => {
-    const t = await tokenFor(app, 'staff');
+    const t = await tokenFor(app, 'owner');
     const id = await makeBankAccount({ opening_balance: 100 });
     const e = (date, extra) => postEntry(db, { accountId: id, date, description: 'x', sourceType: 'payment', sourceId: 1, ...extra });
     await e('2026-11-01', { credit: 50 });

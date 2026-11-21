@@ -3,20 +3,20 @@ import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import ComingSoon from './pages/ComingSoon.jsx';
+import Settings from './pages/Settings.jsx';
 import Members from './pages/Members.jsx';
 import MemberForm from './pages/MemberForm.jsx';
 import MemberDetail from './pages/MemberDetail.jsx';
 import Packages from './pages/Packages.jsx';
 import Trainers from './pages/Trainers.jsx';
+import TrainerDetail from './pages/TrainerDetail.jsx';
 import Fees from './pages/Fees.jsx';
 import Receipt from './pages/Receipt.jsx';
 import Accounts from './pages/Accounts.jsx';
 import AccountLedger from './pages/AccountLedger.jsx';
 import Expenses from './pages/Expenses.jsx';
-
-const SECTIONS = ['reports'];
-const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+import Reports from './pages/Reports.jsx';
+import ReportView from './pages/ReportView.jsx';
 
 export default function App() {
   return (
@@ -36,19 +36,33 @@ export default function App() {
         <Route path="members/:id/edit" element={<MemberForm />} />
         <Route path="packages" element={<Packages />} />
         <Route path="trainers" element={<Trainers />} />
+        <Route path="trainers/:id" element={<TrainerDetail />} />
         <Route path="fees" element={<Fees />} />
         <Route path="fees/receipt/:id" element={<Receipt />} />
-        <Route path="accounts" element={<Accounts />} />
-        <Route path="accounts/:id" element={<AccountLedger />} />
+        <Route
+          path="accounts"
+          element={
+            <ProtectedRoute roles={['owner']}>
+              <Accounts />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="accounts/:id"
+          element={
+            <ProtectedRoute roles={['owner']}>
+              <AccountLedger />
+            </ProtectedRoute>
+          }
+        />
         <Route path="expenses" element={<Expenses />} />
-        {SECTIONS.map((s) => (
-          <Route key={s} path={s} element={<ComingSoon title={titleCase(s)} />} />
-        ))}
+        <Route path="reports" element={<Reports />} />
+        <Route path="reports/:name" element={<ReportView />} />
         <Route
           path="settings"
           element={
             <ProtectedRoute roles={['owner']}>
-              <ComingSoon title="Settings" />
+              <Settings />
             </ProtectedRoute>
           }
         />

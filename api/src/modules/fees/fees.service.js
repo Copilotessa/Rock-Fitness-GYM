@@ -8,9 +8,7 @@ import { memberQuery, toMember, getMember } from '../members/members.service.js'
 import { postEntry } from '../accounts/ledger.service.js';
 import { resolveAccountId } from '../accounts/accounts.service.js';
 import { resolveCoupon, useCoupon, releaseCoupon } from './coupons.service.js';
-import { computeCharge, commissionFor, round2 } from './fees.js';
-
-const receiptNo = (id) => `R-${String(id).padStart(5, '0')}`;
+import { computeCharge, commissionFor, round2, receiptNo } from './fees.js';
 
 function requireOwner(actor) {
   if (actor.role !== 'owner') throw new AppError(403, 'FORBIDDEN', 'Only the owner can do this');
@@ -197,6 +195,7 @@ export async function collectFee(memberId, input, actor, today = todayStr()) {
       paid,
       waived,
       balance,
+      trainer_id: b.ms.trainer_id ?? null,
       commission: b.ms.trainer_id ? commissionFor(paid, b.ms.trainer_commission_pct) : 0,
       account_id: accountId,
       received_by: actor.id,
@@ -245,6 +244,7 @@ export async function collectBalance(memberId, input, actor, today = todayStr())
       paid_on: today,
       amount_due: paid,
       paid,
+      trainer_id: ctx.ms.trainer_id ?? null,
       commission: ctx.ms.trainer_id ? commissionFor(paid, ctx.ms.trainer_commission_pct) : 0,
       account_id: accountId,
       received_by: actor.id,
@@ -323,8 +323,9 @@ export async function reversePayment(paymentId, { reason } = {}, actor, today = 
   return getPayment(paymentId);
 }
 
-export async function listPayments({ memberId, from, to, limit = 100 } = {}) {
+export async function listPayments({ memberId, from, to, limit = 100, excludeReversed = false } = {}) {
   const q = paymentQuery().orderBy('fp.id', 'desc').limit(Math.min(Number(limit) || 100, 500));
+  if (excludeReversed) q.whereNull('fp.reversed_at');
   if (memberId) q.where('fp.member_id', memberId);
   if (from) q.where('fp.paid_on', '>=', from);
   if (to) q.where('fp.paid_on', '<=', to);

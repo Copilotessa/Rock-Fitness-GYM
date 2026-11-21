@@ -7,7 +7,7 @@ const NAV = [
   { to: '/packages', label: 'Packages' },
   { to: '/trainers', label: 'Trainers' },
   { to: '/fees', label: 'Fees' },
-  { to: '/accounts', label: 'Accounts' },
+  { to: '/accounts', label: 'Accounts', ownerOnly: true },
   { to: '/expenses', label: 'Expenses' },
   { to: '/reports', label: 'Reports' },
   { to: '/settings', label: 'Settings', ownerOnly: true },

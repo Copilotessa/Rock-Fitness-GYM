@@ -22,11 +22,11 @@ export default function Fees() {
 
   const load = useCallback(() => {
     setError('');
-    api('/fees/stats').then((d) => setStats(d.stats)).catch((e) => setError(e.message));
+    if (isOwner) api('/fees/stats').then((d) => setStats(d.stats)).catch((e) => setError(e.message));
     api('/fees/due').then((d) => setDue(d.due)).catch((e) => setError(e.message));
     api('/fees/expiring').then((d) => setExpiring(d.expiring)).catch(() => setExpiring([]));
     api('/fees/payments?limit=100').then((d) => setPayments(d.payments)).catch(() => setPayments([]));
-  }, []);
+  }, [isOwner]);
   useEffect(load, [load]);
 
   const tabs = isOwner ? ['Due', 'Expiring soon', 'Payments', 'Coupons'] : ['Due', 'Expiring soon', 'Payments'];

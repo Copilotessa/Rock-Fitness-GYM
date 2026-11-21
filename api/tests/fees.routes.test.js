@@ -24,7 +24,7 @@ describe('fees API', () => {
     expect(res.status).toBe(201);
     expect(res.body.payment).toMatchObject({ paid: 2500, cycleTo: addDays(today, 30) });
 
-    const stats = await request(app).get('/api/fees/stats').set(auth(t));
+    const stats = await request(app).get('/api/fees/stats').set(auth(await tokenFor(app, 'owner')));
     expect(stats.body.stats).toMatchObject({ collectedToday: 2500, dueCount: 0 });
   });
 

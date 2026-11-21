@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { asyncHandler } from '../../shared/errors.js';
+import { hideCommissionFromStaff } from '../../shared/staffView.js';
+import { asyncHandler, AppError } from '../../shared/errors.js';
 import { idParam } from '../../shared/params.js';
 import { authenticate, requireRole } from '../auth/auth.middleware.js';
 import {
@@ -63,6 +64,15 @@ const noteSchema = z.object({ text: z.string().trim().min(1).max(1000) });
 
 const router = Router();
 router.use(authenticate);
+router.use(hideCommissionFromStaff);
+
+// Only the owner may set what a trainer earns on a member.
+const ownerSetsCommission = (req, res, next) => {
+  if (req.user.role !== 'owner' && req.body && 'trainerCommissionPct' in req.body) {
+    return next(new AppError(403, 'FORBIDDEN', 'Only the owner can set trainer commission'));
+  }
+  next();
+};
 
 router.get('/stats', asyncHandler(async (req, res) => {
   res.json({ stats: await memberStats() });
@@ -72,7 +82,7 @@ router.get('/', asyncHandler(async (req, res) => {
   res.json({ members: await listMembers(listSchema.parse(req.query)) });
 }));
 
-router.post('/', asyncHandler(async (req, res) => {
+router.post('/', ownerSetsCommission, asyncHandler(async (req, res) => {
   const member = await createMember(createSchema.parse(req.body), req.user.id);
   res.status(201).json({ member });
 }));
@@ -81,7 +91,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
   res.json({ member: await getMember(idParam(req)) });
 }));
 
-router.patch('/:id', asyncHandler(async (req, res) => {
+router.patch('/:id', ownerSetsCommission, asyncHandler(async (req, res) => {
   const member = await updateMember(idParam(req), updateSchema.parse(req.body), req.user.id);
   res.json({ member });
 }));

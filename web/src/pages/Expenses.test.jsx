@@ -47,6 +47,14 @@ describe('Expenses page', () => {
     );
   });
 
+  it('does not request expense stats for staff', async () => {
+    h.auth.user = { role: 'staff' };
+    render(<Expenses />);
+    await screen.findByText('November rent');
+    expect(h.api.mock.calls.some(([p]) => p === '/expenses/stats')).toBe(false);
+    expect(screen.queryByText('Spent this month')).toBeNull();
+  });
+
   it('gives staff no edit button but lets them add an expense', async () => {
     h.auth.user = { role: 'staff' };
     const user = userEvent.setup();

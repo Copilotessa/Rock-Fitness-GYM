@@ -36,7 +36,10 @@ router.post('/heads', requireRole('owner'), asyncHandler(async (req, res) => {
   res.status(201).json({ head: await createHead(name, req.user.id) });
 }));
 
-router.get('/stats', asyncHandler(async (req, res) => res.json({ stats: await expenseStats() })));
+router.get('/stats', asyncHandler(async (req, res) => {
+  const stats = await expenseStats();
+  res.json({ stats: req.user.role === 'owner' ? stats : { today: stats.today } });
+}));
 
 router.get('/', asyncHandler(async (req, res) => {
   res.json(await listExpenses(filterSchema.parse(req.query)));

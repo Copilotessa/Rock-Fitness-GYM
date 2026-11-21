@@ -28,7 +28,7 @@ export default function Expenses() {
     const qs = new URLSearchParams();
     Object.entries(filter).forEach(([k, v]) => { if (v) qs.set(k, v); });
     api(`/expenses?${qs}`).then((d) => { setRows(d.expenses); setTotal(d.total); }).catch((e) => setError(e.message));
-    api('/expenses/stats').then((d) => setStats(d.stats)).catch(() => {});
+    if (isOwner) api('/expenses/stats').then((d) => setStats(d.stats)).catch(() => {});
   };
   useEffect(load, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function Expenses() {
         <button className="btn" onClick={openNew}>Add expense</button>
       </PageHeader>
       {error && <p className="error">{error}</p>}
-      {stats && (
+      {isOwner && stats && (
         <div className="stat-strip stat-board">
           <StatCard label="Spent today" value={money(stats.today)} lead />
           <StatCard label="Spent this month" value={money(stats.month)} />

@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db/connection.js';
 import { asyncHandler } from '../../shared/errors.js';
+import { idParam } from '../../shared/params.js';
 import { authenticate, requireRole } from './auth.middleware.js';
-import { createUser, getUserById, publicUser } from './auth.service.js';
+import { createUser, getUserById, publicUser, updateUser, resetPassword } from './auth.service.js';
 import { recordAudit } from '../audit/audit.service.js';
 
 const createSchema = z.object({
@@ -44,6 +45,33 @@ router.post(
       after: created,
     });
     res.status(201).json({ user: created });
+  }),
+);
+
+const patchSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(100),
+    role: z.enum(['owner', 'staff']),
+    status: z.enum(['active', 'disabled']),
+  })
+  .partial()
+  .strict()
+  .refine((o) => Object.keys(o).length > 0, 'Nothing to change');
+const passwordSchema = z.object({ password: z.string().min(8).max(100) }).strict();
+
+router.patch(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const row = await updateUser(idParam(req), patchSchema.parse(req.body), req.user.id);
+    res.json({ user: { ...publicUser(row), status: row.status, lastLoginAt: row.last_login_at } });
+  }),
+);
+
+router.post(
+  '/:id/reset-password',
+  asyncHandler(async (req, res) => {
+    await resetPassword(idParam(req), passwordSchema.parse(req.body).password, req.user.id);
+    res.status(204).end();
   }),
 );
 

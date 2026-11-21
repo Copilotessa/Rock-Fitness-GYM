@@ -38,8 +38,20 @@ describe('Fees page', () => {
   it('shows totals and the due list', async () => {
     renderPage();
     expect(await screen.findByText('Ali Raza')).toBeTruthy();
-    expect(screen.getByText('Rs 5,000')).toBeTruthy();
     expect(screen.getAllByText('Rs 2,500').length).toBeGreaterThan(0);
+  });
+
+  it('does not request or show fee stats for staff', async () => {
+    renderPage();
+    await screen.findByText('Ali Raza');
+    expect(h.api.mock.calls.some(([p]) => p === '/fees/stats')).toBe(false);
+    expect(screen.queryByText('Collected today')).toBeNull();
+  });
+
+  it('shows fee stats to the owner', async () => {
+    h.auth.user = { role: 'owner' };
+    renderPage();
+    expect(await screen.findByText('Rs 5,000')).toBeTruthy();
   });
 
   it('ticks a member paid with the defaults in one confirm', async () => {

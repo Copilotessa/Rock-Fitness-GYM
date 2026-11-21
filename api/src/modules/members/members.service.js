@@ -3,7 +3,7 @@ import { AppError } from '../../shared/errors.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { todayStr, diffDays } from './lifecycle.js';
 
-const STATUSES = ['trial', 'active', 'grace', 'expired', 'frozen', 'inactive'];
+export const STATUSES = ['trial', 'active', 'grace', 'expired', 'frozen', 'inactive'];
 
 export function memberQuery(trx = db) {
   return trx('members as m')

@@ -347,3 +347,68 @@ select.input { appearance: auto; }
   .stat-board .stat { min-height: 6.5rem; padding: 1rem; }
   .stat-board .stat.stat-lead { min-height: 8.5rem; }
 }
+
+/* Settings */
+.settings-form { max-width: 760px; }
+.settings-form .input, .settings-form .btn { min-height: 44px; }
+.settings-form .btn-ghost { padding: 0.5rem 1rem; }
+.settings-form .form-actions { align-items: center; flex-wrap: wrap; }
+.field-hint { display: block; margin-top: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.logo-pick { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.logo-pick .input { flex: 1; min-width: 12rem; }
+.logo-preview { width: 4rem; height: 4rem; object-fit: contain; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-2); flex-shrink: 0; }
+.saved-note { color: var(--ok); font-weight: 600; }
+
+/* Users tab */
+.users-table .row-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+.users-table .btn { min-height: 44px; }
+.chip-off { color: var(--danger); border-color: var(--danger); }
+.dialog .input, .dialog .btn, .toolbar .btn { min-height: 44px; }
+@media (max-width: 720px) {
+  .users-table .row-actions { justify-content: flex-start; }
+  .settings-form .form-actions .btn, .dialog .form-actions .btn { flex: 1; }
+}
+
+/* Reports */
+.report-tile { color: var(--text); text-decoration: none; min-height: 7rem; justify-content: center; }
+.report-tile .tile-name { font-size: 1.8rem; }
+.report-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 0 1.25rem; margin-bottom: 0.5rem; }
+.report-controls .field { flex: 0 1 14rem; min-width: 10rem; }
+.report-controls .input, .report-controls .btn { min-height: 44px; }
+.report-actions { display: flex; gap: 0.6rem; margin-bottom: 1.1rem; margin-left: auto; }
+.report-table .table tfoot td { background: var(--surface-2); border-top: 2px solid var(--accent); }
+.print-only { display: none; }
+@media (max-width: 720px) {
+  .report-controls .field { flex: 1 1 100%; }
+  .report-actions { margin-left: 0; width: 100%; }
+  .report-actions .btn { flex: 1; }
+}
+@media print {
+  .no-print-block { display: none !important; }
+  .print-only { display: block; margin-bottom: 1rem; color: #000; }
+  .report-print-head strong { font: 800 1.6rem/1.2 var(--display); }
+  .report-print-head p { margin: 0.1rem 0 0; }
+  .report-table { border: 0; background: #fff; overflow: visible; }
+  .report-table .table { width: 100%; color: #000; font-size: 0.85rem; }
+  .report-table .table th { background: #fff; color: #000; border: 1px solid #000; }
+  .report-table .table td { border: 1px solid #000; padding: 0.35rem 0.6rem; }
+  .report-table .table tfoot td { background: #fff; border-top: 2px solid #000; }
+  .report-table .table tbody tr:hover { background: none; box-shadow: none; }
+  .report-table .empty { color: #000; }
+}
+
+/* Dashboard, trainer detail, receipt gym details */
+.quick-links { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.quick-links .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.tile .tile-link { color: inherit; text-decoration: none; }
+.tile .tile-link:hover { color: var(--accent); }
+.tile-commission { color: var(--muted); font-size: 0.85rem; }
+.tile-commission strong { color: var(--text); font-weight: 700; }
+.trn .tile-foot { flex-wrap: wrap; gap: 0.4rem 1rem; }
+.report-range { max-width: 520px; }
+.report-range .input { min-height: 44px; }
+.table .code { white-space: nowrap; }
+.receipt-logo { display: block; max-width: 5rem; max-height: 5rem; object-fit: contain; margin-bottom: 0.75rem; }
+.receipt-gym { margin: 0.2rem 0 0; }
+.receipt-footer { margin: 1.25rem 0 0; padding-top: 0.75rem; border-top: 1px dashed var(--border); color: var(--muted); font-size: 0.9rem; text-align: center; }
+@media print { .receipt-footer { color: #000; border-color: #999; } }

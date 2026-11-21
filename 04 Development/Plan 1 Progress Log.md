@@ -119,3 +119,13 @@ No Critical or Important findings. Fixed the cheap Minors: JWT algorithm pinned 
 - Scope: settings API and page (all spec settings, logo), user management, reports engine (7 reports, Excel and print), trainer commission, dashboard, receipt gym details.
 - Deferred: lifecycle odds and ends, deployment hardening, K50 device.
 - Status: not started, awaiting execution choice (subagent-driven preferred).
+
+## Plan 4 built (2026-11-20)
+- Branch `plan-4-dashboard-reports-settings`, 11 commits, done via subagents; I re-ran all suites myself: 220 API and 74 web tests pass, web build ok. Not pushed.
+- Shipped: settings API and page (Gym / Rules / Users tabs, logo up to 100 KB), user management (edit role/status, reset password; guards against changing yourself and removing the last owner), reports engine with 7 reports (member list, dues, expiring for staff too; daily sales, trainer commission, expense summary, cash/bank ledger owner-only) with Excel export and print, live dashboard (owner also sees money figures), trainer detail page, gym details on receipts.
+- New migration `20261122000001_fee_payments_trainer.js` adds `fee_payments.trainer_id`. Any other database needs `npm run migrate`.
+- Decision: trainer commission is owner-only everywhere (list column, detail endpoint, report). Staff see trainers and their members, no earnings.
+- Deferred: JWTs stay valid after a password reset until expiry (needs `password_changed_at` plus an `iat` check, a migration, in the deployment hardening plan); deployment hardening; lifecycle odds and ends; K50 connection test.
+- Not checked in a browser: staff role, Excel download click, print preview, saving a setting and reloading, Users tab actions.
+- Final review follow-up (258a1ad): staff lockdown. Found that older Plan 3 endpoints still showed staff cash/bank balances, ledgers, monthly totals and trainer commission. Now: account ledger and /fees/stats owner-only; staff account list has no balances; staff expense stats show today only; commission amounts and percentages stripped from staff responses and staff cannot set the percentage; Accounts hidden and route-guarded for staff. Also: member-list report rejects unknown status (400), settings amounts rounded to 2 decimals.
+- Final counts: 228 API and 81 web tests pass, build ok. Staff dashboard still shows today's collected and total dues (kept, spec only makes the "full dashboard" owner-only).

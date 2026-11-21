@@ -67,7 +67,7 @@ describe('expenses API', () => {
     const list = await request(app).get(`/api/expenses?headId=${power}`).set(auth(t));
     expect(list.body.expenses).toHaveLength(1);
     expect(list.body.total).toBe(400);
-    const stats = await request(app).get('/api/expenses/stats').set(auth(t));
+    const stats = await request(app).get('/api/expenses/stats').set(auth(await tokenFor(app, 'owner')));
     expect(stats.body.stats).toMatchObject({ today: 1400, month: 1400, topHead: 'Rent' });
   });
 

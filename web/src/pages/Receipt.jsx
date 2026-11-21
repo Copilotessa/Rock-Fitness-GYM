@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import BackLink from '../components/BackLink.jsx';
+import useGym from '../hooks/useGym.js';
 import { money, shortDate } from '../lib/format.js';
 
 export default function Receipt() {
   const { id } = useParams();
+  const gym = useGym();
   const [p, setP] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -22,7 +24,10 @@ export default function Receipt() {
         <button className="btn" onClick={() => window.print()}>Print receipt</button>
       </div>
       <article className="receipt">
-        <h1 className="receipt-brand">Rock Fitness</h1>
+        {gym.logo && <img className="receipt-logo" src={gym.logo} alt="" />}
+        <h1 className="receipt-brand">{gym.name}</h1>
+        {gym.address && <p className="receipt-meta receipt-gym">{gym.address}</p>}
+        {gym.phone && <p className="receipt-meta receipt-gym">{gym.phone}</p>}
         <p className="receipt-meta">{p.receiptNo} · {shortDate(p.paidOn)}</p>
         {p.reversed && <p className="receipt-void">REVERSED{p.reverseReason ? `: ${p.reverseReason}` : ''}</p>}
         <p className="receipt-member"><strong>{p.memberName}</strong> {p.memberCode}</p>
@@ -37,6 +42,7 @@ export default function Receipt() {
         {p.balance > 0 && line('Balance owed', money(p.balance))}
         {p.cycleTo && line('Paid up to', shortDate(p.cycleTo))}
         <p className="receipt-meta">Received by {p.receivedBy} into {p.accountName}</p>
+        {gym.footer && <p className="receipt-footer">{gym.footer}</p>}
       </article>
     </>
   );
