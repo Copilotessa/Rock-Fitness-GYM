@@ -2,6 +2,7 @@ import ZKLib from 'node-zklib';
 
 const CMD_USER_WRQ = 8;
 const CMD_STARTENROLL = 61;
+const CMD_DEL_FPTMP = 134;
 const CMD_DB_RRQ = 7;
 const FCT_FINGERTMP = 2;
 const CMD_ACK_OK = 2000;
@@ -102,6 +103,17 @@ export async function startEnroll(host, port, uid) {
     const payload = Buffer.alloc(3);
     payload.writeUInt16LE(uid, 0);
     payload.writeInt8(FINGER_INDEX, 2);
+
+    // A re-enroll leaves a valid template at this uid/finger from the prior
+    // enrollment. The device rejects CMD_STARTENROLL (ack CMD_ACK_ERROR) while
+    // that template exists, so it must be cleared first. Ignore the ack here -
+    // deleting a template that was never there is expected to fail harmlessly.
+    try {
+      await zk.executeCmd(CMD_DEL_FPTMP, payload);
+    } catch {
+      // ignore - device may not support this command or had nothing to delete
+    }
+
     const reply = await zk.executeCmd(CMD_STARTENROLL, payload);
     const code = reply.readUInt16LE(0);
     if (code !== CMD_ACK_OK) {
