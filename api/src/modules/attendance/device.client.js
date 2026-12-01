@@ -3,6 +3,10 @@ import ZKLib from 'node-zklib';
 const CMD_USER_WRQ = 8;
 const CMD_USERTEMP_RRQ = 9;
 const CMD_ACK_OK = 2000;
+// ACK replies are 8 bytes; a template-exists reply carries extra payload beyond that
+const ACK_HEADER_LENGTH = 8;
+const FINGER_INDEX = 0;
+const TEMPLATE_EXISTS_FLAG = 1;
 
 function buildUserRecord({ uid, role, password, name, cardno, userId }) {
   const buf = Buffer.alloc(72);
@@ -61,10 +65,10 @@ export async function getUserTemplateExists(host, port, uid) {
   return withDevice(host, port, async (zk) => {
     const payload = Buffer.alloc(4);
     payload.writeUInt16LE(uid, 0);
-    payload.writeUInt8(0, 2); // finger index
-    payload.writeUInt8(1, 3); // flag
+    payload.writeUInt8(FINGER_INDEX, 2);
+    payload.writeUInt8(TEMPLATE_EXISTS_FLAG, 3);
     const reply = await zk.executeCmd(CMD_USERTEMP_RRQ, payload);
     const code = reply.readUInt16LE(0);
-    return code === CMD_ACK_OK && reply.length > 8;
+    return code === CMD_ACK_OK && reply.length > ACK_HEADER_LENGTH;
   });
 }
