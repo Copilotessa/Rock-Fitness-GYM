@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import FeeDialog from '../components/FeeDialog.jsx';
+import EnrollFingerprintStep from '../components/EnrollFingerprintStep.jsx';
 import { money, shortDate, PERIOD_LABELS } from '../lib/format.js';
 
 const Row = ({ label, children }) => (
@@ -95,50 +96,33 @@ export function NotesTab({ memberId }) {
 
 export function AttendanceTab({ memberId, deviceUserId }) {
   const [rows, setRows] = useState(null);
-  const [enrolling, setEnrolling] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     api(`/attendance/member/${memberId}`).then(setRows).catch((e) => setError(e.message));
   }, [memberId]);
 
-  async function enroll() {
-    if (deviceUserId && !window.confirm('This member already has a fingerprint slot. Re-enroll and overwrite it?')) {
-      return;
-    }
-    setEnrolling(true);
-    setError('');
-    try {
-      await api(`/members/${memberId}/enroll-fingerprint`, { method: 'POST' });
-      window.alert('Enrolled. Now go to the K50 device itself (User Mgmt menu) to scan the fingerprint.');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setEnrolling(false);
-    }
-  }
-
   return (
-    <div className="card">
+    <>
       {error && <p className="error">{error}</p>}
-      <button className="btn btn-sm" onClick={enroll} disabled={enrolling}>
-        {enrolling ? 'Enrolling…' : deviceUserId ? 'Re-enroll fingerprint' : 'Enroll fingerprint'}
-      </button>
-      <div className="table-wrap" style={{ marginTop: '1rem' }}>
-        <table className="table">
-          <thead><tr><th>Date</th><th>Time</th></tr></thead>
-          <tbody>
-            {rows?.map((r) => (
-              <tr key={r.id}>
-                <td>{shortDate(r.checkedInAt)}</td>
-                <td>{new Date(r.checkedInAt).toLocaleTimeString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {rows && rows.length === 0 && <p className="empty">No check-ins yet.</p>}
+      <EnrollFingerprintStep memberId={memberId} deviceUserId={deviceUserId} onDone={() => {}} />
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Date</th><th>Time</th></tr></thead>
+            <tbody>
+              {rows?.map((r) => (
+                <tr key={r.id}>
+                  <td>{shortDate(r.checkedInAt)}</td>
+                  <td>{new Date(r.checkedInAt).toLocaleTimeString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows && rows.length === 0 && <p className="empty">No check-ins yet.</p>}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
