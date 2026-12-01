@@ -36,6 +36,12 @@ export default function Dashboard() {
             <StatCard label="Due now" value={data.members.dueCount} />
             <StatCard label="Expiring soon" value={data.members.expiringSoon} />
           </div>
+          {data.todaysCheckins !== undefined && (
+            <div className="stat-strip stat-board">
+              <StatCard label="Check-ins Today" value={data.todaysCheckins} />
+              <StatCard label="Unmatched Check-ins Today" value={data.unmatchedCheckinsToday} />
+            </div>
+          )}
 
           <div className="quick-links">
             <Link className="btn" to="/members/new">Add member</Link>
