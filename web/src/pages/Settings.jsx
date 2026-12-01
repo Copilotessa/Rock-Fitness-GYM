@@ -3,8 +3,9 @@ import PageHeader from '../components/PageHeader.jsx';
 import SettingsGym from './SettingsGym.jsx';
 import SettingsRules from './SettingsRules.jsx';
 import SettingsUsers from './SettingsUsers.jsx';
+import SettingsDevice from './SettingsDevice.jsx';
 
-const TABS = ['Gym', 'Rules', 'Users'];
+const TABS = ['Gym', 'Rules', 'Users', 'Device'];
 
 export default function Settings() {
   const [tab, setTab] = useState('Gym');
@@ -19,6 +20,7 @@ export default function Settings() {
       {tab === 'Gym' && <SettingsGym />}
       {tab === 'Rules' && <SettingsRules />}
       {tab === 'Users' && <SettingsUsers />}
+      {tab === 'Device' && <SettingsDevice />}
     </>
   );
 }
