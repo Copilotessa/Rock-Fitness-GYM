@@ -3,11 +3,13 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { setSetting } from '../src/modules/settings/settings.service.js';
 import { resetDb, makeMember, makeAttendance, tokenFor } from './helpers.js';
+import * as deviceClient from '../src/modules/attendance/device.client.js';
 
 vi.mock('../src/modules/attendance/device.client.js', () => ({
   fetchUsers: vi.fn().mockResolvedValue([]),
   fetchAttendances: vi.fn().mockResolvedValue([]),
   writeUser: vi.fn().mockResolvedValue(),
+  getUserTemplateExists: vi.fn().mockResolvedValue(false),
 }));
 
 const app = createApp();
@@ -117,5 +119,50 @@ describe('owner can also access attendance routes', () => {
       .get(`/api/attendance/member/${memberId}`)
       .set('Authorization', `Bearer ${t}`);
     expect(res.status).toBe(200);
+  });
+});
+
+describe('GET /api/members/:id/enroll-fingerprint/status', () => {
+  it('returns enrolled: true when the device reports a template', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '5' } });
+    deviceClient.getUserTemplateExists.mockResolvedValue(true);
+    const t = await tokenFor(app, 'staff');
+    const res = await request(app)
+      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ enrolled: true });
+  });
+
+  it('returns enrolled: false when the device reports no template', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '5' } });
+    deviceClient.getUserTemplateExists.mockResolvedValue(false);
+    const t = await tokenFor(app, 'staff');
+    const res = await request(app)
+      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ enrolled: false });
+  });
+
+  it('is accessible to staff, not just owner', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '5' } });
+    deviceClient.getUserTemplateExists.mockResolvedValue(false);
+    const t = await tokenFor(app, 'staff');
+    const res = await request(app)
+      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(200);
+  });
+
+  it('returns a clear error when the device is not configured, instead of attempting a connection', async () => {
+    await setSetting('k50Host', '');
+    const memberId = await makeMember({ member: { device_user_id: '5' } });
+    const t = await tokenFor(app, 'staff');
+    const res = await request(app)
+      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('DEVICE_NOT_CONFIGURED');
   });
 });

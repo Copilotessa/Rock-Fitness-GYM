@@ -12,7 +12,7 @@ import {
   freezeMember, unfreezeMember, deactivateMember, reactivateMember, blockMember, unblockMember,
 } from './lifecycle.service.js';
 import { getSettings } from '../settings/settings.service.js';
-import { enrollFingerprint } from '../attendance/attendance.service.js';
+import { enrollFingerprint, checkFingerprintEnrolled } from '../attendance/attendance.service.js';
 
 const freezeSchema = z.object({
   days: z.number().int().min(1).max(365),
@@ -143,6 +143,16 @@ router.post(
     const id = idParam(req);
     const settings = await getSettings();
     const result = await enrollFingerprint(id, { host: settings.k50Host, port: settings.k50Port });
+    res.json(result);
+  }),
+);
+
+router.get(
+  '/:id/enroll-fingerprint/status',
+  asyncHandler(async (req, res) => {
+    const id = idParam(req);
+    const settings = await getSettings();
+    const result = await checkFingerprintEnrolled(id, { host: settings.k50Host, port: settings.k50Port });
     res.json(result);
   }),
 );
