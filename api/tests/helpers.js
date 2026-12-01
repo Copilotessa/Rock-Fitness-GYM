@@ -103,3 +103,14 @@ export async function makeHead(name = 'Rent') {
   const [id] = await db('expense_heads').insert({ name });
   return id;
 }
+
+export async function makeAttendance(overrides = {}) {
+  const [id] = await db('attendance').insert({
+    member_id: null,
+    device_user_id: 1,
+    checked_in_at: new Date(),
+    member_status_at_checkin: 'unknown',
+    ...overrides,
+  });
+  return id;
+}
