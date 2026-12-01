@@ -71,16 +71,18 @@ Both owner-only to edit, same as other settings fields. If either is unset, the 
 
 ## Enrollment flow
 
+**Correction (made while writing the implementation plan, before any code was written):** The original version of this section assumed the device library could remotely trigger a fingerprint scan and wait for the device to confirm it was captured. Research done while writing the plan found this isn't reliably supported: `node-zklib` (the package validated in the spike) exposes no enroll-and-wait method at all, and the closest comparable Python library's own docs warn that remote-triggered enrollment "doesn't work with some tcp ZK8 devices" — with the K50 not on its list of confirmed-working devices. The K50 is a standalone terminal with its own on-device "User Mgmt" menu where the actual fingerprint scan happens locally, with live feedback from the device itself ("place finger again"); there's no network command for the app to trigger or observe that scan. The flow below reflects that: the app's job is to assign the device user id and push the user's name to the device so the right slot exists; a staff member completes the actual scan at the device itself. The user confirmed this corrected flow before the implementation plan was written.
+
 1. On a member's profile (member detail view), if `device_user_id` is null, show an **"Enroll fingerprint"** button. If already set, show **"Re-enroll fingerprint"** plus the device slot for troubleshooting visibility.
 2. Clicking it calls `POST /api/members/:id/enroll-fingerprint`. Available to both `owner` and `staff`.
 3. Server:
    - Rejects with a clear error immediately if `k50Host`/`k50Port` aren't configured in Settings.
    - Picks the next free device user id (smallest unused positive integer not already stored in any member's `device_user_id`, and not colliding with ids already enrolled on the device itself — checked via `getUsers()` before assigning).
-   - Connects to the device and issues the enroll command for that id, waiting for the device to confirm a finger was captured (device library's enroll call does this natively; the device itself prompts the member to place their finger 2-3 times).
-   - On success: saves `device_user_id` on the member, returns 200.
-   - On timeout (member didn't complete the enrollment on the device in time) or device error: returns an error, nothing is saved, member can retry.
-4. The web UI shows a blocking modal/wait state: *"Go to the fingerprint device now and follow its prompts."* with a spinner, until the request resolves (success, timeout, or error), each with a distinct message.
-5. Re-enrolling a member whose `device_user_id` is already set reuses the same device slot (overwrites the existing fingerprint template on the device for that id) rather than assigning a new one.
+   - Connects to the device and calls `setUser(uid, deviceUserId, name, '', 0, '')` to push a user record for that id and the member's name onto the device (no fingerprint data is sent — this just creates the slot).
+   - On success: saves `device_user_id` on the member, returns 200 with the assigned id.
+   - On device-unreachable or other device error: returns an error immediately (fails fast, no retry loop), nothing is saved, member can retry.
+4. The web UI shows a short-lived "Assigning device slot…" spinner while the request is in flight, then on success a confirmation message: *"Device slot #<id> assigned to <name>. Go to the fingerprint device and use User Mgmt to scan their fingerprint for this ID."* On error, a message naming what went wrong (e.g. "Couldn't reach the fingerprint device").
+5. Re-enrolling a member whose `device_user_id` is already set re-pushes the same id/name via `setUser` (idempotent — device already has that slot) rather than assigning a new one; this is for recovering a renamed slot or confirming the assignment, not for re-scanning (the actual fingerprint re-scan, if needed, is done at the device, which overwrites its own stored template for that id regardless of what the app does).
 
 ## Sync (polling) flow
 
@@ -107,7 +109,7 @@ Both owner-only to edit, same as other settings fields. If either is unset, the 
 | Device unreachable during a poll cycle | Logged server-side, retried next cycle, no user-facing error. "Last synced" indicator goes stale. |
 | Device unreachable when enrolling | Enroll endpoint returns a clear error immediately (fails fast, doesn't hang waiting on a dead connection); UI shows "Couldn't reach the fingerprint device." |
 | `k50Host`/`k50Port` not configured | Poller no-ops entirely (not an error state, just inactive); enroll endpoint returns a clear "Device not configured" error rather than attempting a connection. |
-| Member completes enrollment late / times out | Enroll endpoint returns a timeout error after a bounded wait (no indefinite hang); nothing partially saved; member can retry. |
+| Staff assigns a device slot but never actually scans the finger at the device | Not an error the app can detect (the scan happens entirely on-device, outside the app's visibility) — the member simply won't produce check-ins yet. The confirmation message after assigning a slot explicitly tells staff to go complete the scan at the device, and an unmatched/no-check-ins member is visible the same way any non-checking-in member is (no special handling needed). |
 | Duplicate attendance log (same device log fetched twice across polls) | Prevented via the `(device_user_id, checked_in_at)` unique constraint — insert is a no-op on conflict. |
 | Device log for an unknown/unmapped device user id | Stored with `member_id = null`, `member_status_at_checkin = 'unknown'`, surfaced in the unmatched check-ins list — never silently dropped, never crashes the poller. |
 | Two staff try to enroll different members into the same device slot concurrently | Next-free-id selection re-checks both the `members` table and the device's live user list immediately before enrolling, to minimize collision; the device itself will simply overwrite if a collision still occurs in a rare race — treated as an accepted low-probability edge case given this is a single-gym, low-concurrency tool, not a defect to add locking for. |
