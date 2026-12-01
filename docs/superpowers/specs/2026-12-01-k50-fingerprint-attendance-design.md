@@ -18,6 +18,8 @@ Connect the gym's ZKTeco K50 fingerprint terminal to Rock Fitness so that:
 
 The API talks to the K50 directly over the ZK protocol using the `node-zklib` npm package — no separate runtime or sidecar process. This was validated with a spike: `node-zklib` connected to the device and returned matching counts (1 user, 39 logs) to the already-proven `pyzk` check.
 
+**Note (added while writing the implementation plan):** `node-zklib` only exposes reads (`getUsers`, `getAttendances`, etc.) — it has no method to write a user to the device. Rather than add a second, unvalidated library for this (the only npm alternative found, `zkteco-js`, is explicitly marked "not recommended for use in production" and doesn't check the device's reply for success), the enrollment write is implemented on top of `node-zklib`'s own documented `executeCmd(command, data)` raw-command method, using the standard ZK protocol "write user" command (opcode `CMD_USER_WRQ = 8`, a 72-byte payload). This keeps a single, already-hardware-validated dependency. See the Enrollment flow section for the exact field layout.
+
 Two new pieces of server-side logic:
 1. **Attendance poller** — a `setInterval`-based background job in the API process, polling the device every ~20 seconds for new attendance logs and writing them into a new `attendance` table.
 2. **Enrollment command** — an on-demand, synchronous-feeling API call triggered from a member's profile, which sends a live fingerprint-enroll command to the device and waits (with a timeout) for the device to report success or failure.
@@ -60,7 +62,7 @@ Unique constraint on (`device_user_id`, `checked_in_at`) to make poller writes i
 
 ### `members` table addition
 
-- `device_user_id` — integer, nullable, unique. The device-side fingerprint slot assigned to this member. Null until enrolled.
+- `device_user_id` — integer, nullable, unique. The device-side fingerprint slot assigned to this member. Null until enrolled. The ZK protocol's "write user" command restricts this to the range 1–3000 (a 16-bit field), so the K50 supports at most 3000 enrolled users; next-free-id allocation must stay within that range and surface a clear "no free device slots" error if it's exhausted (not expected in practice for a single gym, but must not crash).
 
 ### Settings addition
 
@@ -77,12 +79,12 @@ Both owner-only to edit, same as other settings fields. If either is unset, the 
 2. Clicking it calls `POST /api/members/:id/enroll-fingerprint`. Available to both `owner` and `staff`.
 3. Server:
    - Rejects with a clear error immediately if `k50Host`/`k50Port` aren't configured in Settings.
-   - Picks the next free device user id (smallest unused positive integer not already stored in any member's `device_user_id`, and not colliding with ids already enrolled on the device itself — checked via `getUsers()` before assigning).
-   - Connects to the device and calls `setUser(uid, deviceUserId, name, '', 0, '')` to push a user record for that id and the member's name onto the device (no fingerprint data is sent — this just creates the slot).
+   - Picks the next free device user id (smallest unused positive integer in range 1–3000, not already stored in any member's `device_user_id`, and not colliding with ids already enrolled on the device itself — checked via `getUsers()` before assigning).
+   - Connects to the device and sends a raw ZK protocol "write user" command (`CMD_USER_WRQ`, opcode 8) via `node-zklib`'s `executeCmd(command, data)`, with a 72-byte payload: 16-bit `uid` (the assigned device user id) at offset 0, 16-bit `role` (0) at offset 2, 8-byte `password` (empty) at offset 3, 24-byte `name` at offset 11, 16-bit `cardno` (0) at offset 35, 4 reserved bytes at offset 40, and the 9-byte ASCII `userid` string (the assigned id, stringified) at offset 48 — no fingerprint data is sent, this just creates the slot. The device's reply is checked for the `CMD_ACK_OK` command code; a different code (e.g. `CMD_ACK_ERROR`) is treated as a failed write, not a success.
    - On success: saves `device_user_id` on the member, returns 200 with the assigned id.
    - On device-unreachable or other device error: returns an error immediately (fails fast, no retry loop), nothing is saved, member can retry.
 4. The web UI shows a short-lived "Assigning device slot…" spinner while the request is in flight, then on success a confirmation message: *"Device slot #<id> assigned to <name>. Go to the fingerprint device and use User Mgmt to scan their fingerprint for this ID."* On error, a message naming what went wrong (e.g. "Couldn't reach the fingerprint device").
-5. Re-enrolling a member whose `device_user_id` is already set re-pushes the same id/name via `setUser` (idempotent — device already has that slot) rather than assigning a new one; this is for recovering a renamed slot or confirming the assignment, not for re-scanning (the actual fingerprint re-scan, if needed, is done at the device, which overwrites its own stored template for that id regardless of what the app does).
+5. Re-enrolling a member whose `device_user_id` is already set re-sends the same `CMD_USER_WRQ` write with the same id/name (idempotent — the device already has that slot, and the write simply overwrites the record) rather than assigning a new one; this is for recovering a renamed slot or confirming the assignment, not for re-scanning (the actual fingerprint re-scan, if needed, is done at the device, which overwrites its own stored template for that id regardless of what the app does).
 
 ## Sync (polling) flow
 
