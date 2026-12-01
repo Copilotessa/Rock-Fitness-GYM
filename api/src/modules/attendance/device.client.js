@@ -41,6 +41,28 @@ function parseFingerprintTemplates(data) {
   return records;
 }
 
+// Payloads for CMD_STARTENROLL / CMD_DEL_FPTMP over TCP, matching the real ZK
+// protocol (confirmed against pyzk's enroll_user/delete_user_template): a
+// 24-byte ASCII string of the user's *userId* (not the binary uid!), padded
+// with zero bytes, followed by the finger index. The device reads this field
+// as a C-string - sending the uid as raw binary instead makes it misread a
+// stray byte as a 1-character userId, silently create a brand new user with
+// that userId, and attach the real scan there instead of to the intended uid.
+function buildStartEnrollPayload(userId) {
+  const buf = Buffer.alloc(26);
+  buf.write(String(userId), 0, 24, 'ascii');
+  buf.writeInt8(FINGER_INDEX, 24);
+  buf.writeInt8(1, 25);
+  return buf;
+}
+
+function buildDeleteTemplatePayload(userId) {
+  const buf = Buffer.alloc(25);
+  buf.write(String(userId), 0, 24, 'ascii');
+  buf.writeUInt8(FINGER_INDEX, 24);
+  return buf;
+}
+
 function buildUserRecord({ uid, role, password, name, cardno, userId }) {
   const buf = Buffer.alloc(72);
   buf.writeUInt16LE(uid, 0);
@@ -100,21 +122,19 @@ export async function writeUser(host, port, { uid, name, userId }) {
 // writeUser alone only writes the name/uid record and never triggers capture.
 export async function startEnroll(host, port, uid) {
   return withDevice(host, port, async (zk) => {
-    const payload = Buffer.alloc(3);
-    payload.writeUInt16LE(uid, 0);
-    payload.writeInt8(FINGER_INDEX, 2);
+    const userId = String(uid);
 
     // A re-enroll leaves a valid template at this uid/finger from the prior
     // enrollment. The device rejects CMD_STARTENROLL (ack CMD_ACK_ERROR) while
     // that template exists, so it must be cleared first. Ignore the ack here -
     // deleting a template that was never there is expected to fail harmlessly.
     try {
-      await zk.executeCmd(CMD_DEL_FPTMP, payload);
+      await zk.executeCmd(CMD_DEL_FPTMP, buildDeleteTemplatePayload(userId));
     } catch {
       // ignore - device may not support this command or had nothing to delete
     }
 
-    const reply = await zk.executeCmd(CMD_STARTENROLL, payload);
+    const reply = await zk.executeCmd(CMD_STARTENROLL, buildStartEnrollPayload(userId));
     const code = reply.readUInt16LE(0);
     if (code !== CMD_ACK_OK) {
       throw new Error(`Device rejected start-enroll (code ${code})`);
