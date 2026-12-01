@@ -61,6 +61,8 @@ export async function enrollFingerprint(memberId, { host, port }) {
     await db('members').where({ id: memberId }).update({ device_user_id: userId });
   }
 
+  await deviceClient.startEnroll(host, port, uid);
+
   return { deviceUserId: userId };
 }
 

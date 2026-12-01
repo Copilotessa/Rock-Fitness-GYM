@@ -6,6 +6,7 @@ vi.mock('../src/modules/attendance/device.client.js', () => ({
   fetchUsers: vi.fn(),
   fetchAttendances: vi.fn(),
   writeUser: vi.fn(),
+  startEnroll: vi.fn(),
   getUserTemplateExists: vi.fn(),
 }));
 
@@ -125,6 +126,7 @@ describe('enrollFingerprint', () => {
       name: 'Ali',
       userId: '1',
     });
+    expect(deviceClient.startEnroll).toHaveBeenCalledWith('192.168.1.201', 4370, 1);
     const member = await db('members').where({ id: memberId }).first();
     expect(member.device_user_id).toBe('1');
   });
@@ -141,6 +143,7 @@ describe('enrollFingerprint', () => {
       name: 'Ali',
       userId: '5',
     });
+    expect(deviceClient.startEnroll).toHaveBeenCalledWith('192.168.1.201', 4370, 5);
     expect(deviceClient.fetchUsers).not.toHaveBeenCalled();
   });
 

@@ -9,6 +9,7 @@ vi.mock('../src/modules/attendance/device.client.js', () => ({
   fetchUsers: vi.fn().mockResolvedValue([]),
   fetchAttendances: vi.fn().mockResolvedValue([]),
   writeUser: vi.fn().mockResolvedValue(),
+  startEnroll: vi.fn().mockResolvedValue(),
   getUserTemplateExists: vi.fn().mockResolvedValue(false),
 }));
 
