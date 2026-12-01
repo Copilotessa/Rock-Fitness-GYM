@@ -4,3 +4,4 @@ dist/
 *.log
 .obsidian/workspace*.json
 .obsidian/cache
+.worktrees/
