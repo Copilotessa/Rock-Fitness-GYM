@@ -14,6 +14,8 @@ export const DEFAULTS = {
   gymPhone: '',
   receiptFooter: 'Thank you for training with us.',
   gymLogo: '',
+  k50Host: '',
+  k50Port: 4370,
 };
 
 const logo = z.string().max(150_000).refine(
@@ -35,6 +37,8 @@ export const settingsPatchSchema = z.object({
   gymPhone: z.string().trim().max(40),
   receiptFooter: z.string().trim().max(200),
   gymLogo: logo,
+  k50Host: z.string().trim().max(100),
+  k50Port: z.number().int().min(1).max(65535),
 }).partial().strict().refine((o) => Object.keys(o).length > 0, 'Nothing to change');
 
 export async function getSettings(trx = db) {

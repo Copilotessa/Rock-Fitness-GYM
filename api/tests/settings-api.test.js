@@ -61,4 +61,24 @@ describe('settings api', () => {
     const bad = await request(app).patch('/api/settings').set('Authorization', `Bearer ${t}`).send({ gymLogo: big });
     expect(bad.status).toBe(400);
   });
+
+  it('accepts k50Host and k50Port in PATCH', async () => {
+    const t = await tokenFor(app, 'owner');
+    const res = await request(app).patch('/api/settings').set('Authorization', `Bearer ${t}`)
+      .send({ k50Host: '192.168.1.201', k50Port: 4370 });
+    expect(res.status).toBe(200);
+    expect(res.body.settings.k50Host).toBe('192.168.1.201');
+    expect(res.body.settings.k50Port).toBe(4370);
+  });
+
+  it.each([
+    [{ k50Port: 0 }],
+    [{ k50Port: 70000 }],
+    [{ k50Port: 'abc' }],
+    [{ k50Host: 'x'.repeat(101) }],
+  ])('rejects invalid k50 body %j', async (body) => {
+    const t = await tokenFor(app, 'owner');
+    const res = await request(app).patch('/api/settings').set('Authorization', `Bearer ${t}`).send(body);
+    expect(res.status).toBe(400);
+  });
 });
