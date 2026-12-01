@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import BackLink from '../components/BackLink.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
-import { Overview, MembershipTab, NotesTab, ActivityTab, Placeholder, FeesTab } from './memberTabs.jsx';
+import { Overview, MembershipTab, NotesTab, ActivityTab, AttendanceTab, FeesTab } from './memberTabs.jsx';
 
 const TABS = ['Overview', 'Fees', 'Membership', 'Attendance', 'Notes', 'Activity'];
 
@@ -122,7 +122,7 @@ export default function MemberDetail() {
         />
       )}
       {tab === 'Membership' && <MembershipTab member={member} />}
-      {tab === 'Attendance' && <Placeholder text="Attendance appears once the fingerprint device is connected." />}
+      {tab === 'Attendance' && <AttendanceTab memberId={id} deviceUserId={member.deviceUserId} />}
       {tab === 'Notes' && <NotesTab memberId={id} />}
       {tab === 'Activity' && <ActivityTab memberId={id} />}
     </>
