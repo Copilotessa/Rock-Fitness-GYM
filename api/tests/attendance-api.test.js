@@ -1,7 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { resetDb, makeMember, makeAttendance, tokenFor } from './helpers.js';
+
+vi.mock('../src/modules/attendance/device.client.js', () => ({
+  fetchUsers: vi.fn().mockResolvedValue([]),
+  fetchAttendances: vi.fn().mockResolvedValue([]),
+  writeUser: vi.fn().mockResolvedValue(),
+}));
 
 const app = createApp();
 beforeEach(resetDb);
@@ -56,5 +62,25 @@ describe('GET /api/attendance/today', () => {
   it('requires login', async () => {
     const res = await request(app).get('/api/attendance/today');
     expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /api/members/:id/enroll-fingerprint', () => {
+  it('is accessible to staff, not just owner', async () => {
+    const memberId = await makeMember({ member: { device_user_id: null } });
+    const t = await tokenFor(app, 'staff');
+    const res = await request(app)
+      .post(`/api/members/${memberId}/enroll-fingerprint`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(200);
+    expect(res.body.deviceUserId).toBeDefined();
+  });
+
+  it('404s for a nonexistent member', async () => {
+    const t = await tokenFor(app, 'staff');
+    const res = await request(app)
+      .post('/api/members/999999/enroll-fingerprint')
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(404);
   });
 });
