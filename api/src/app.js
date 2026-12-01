@@ -13,6 +13,7 @@ import expensesRoutes from './modules/expenses/expenses.routes.js';
 import settingsRoutes from './modules/settings/settings.routes.js';
 import reportsRoutes from './modules/reports/reports.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
+import attendanceRoutes from './modules/attendance/attendance.routes.js';
 
 export function createApp() {
   const app = express();
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/settings', settingsRoutes);
   app.use('/api/reports', reportsRoutes);
   app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/attendance', attendanceRoutes);
   // module routers are mounted above this line
 
   app.use('/api', (req, res, next) => next(new AppError(404, 'NOT_FOUND', 'Route not found')));
