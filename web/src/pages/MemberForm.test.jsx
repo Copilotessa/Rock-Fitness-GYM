@@ -49,9 +49,11 @@ describe('MemberForm (add)', () => {
     await user.type(screen.getByLabelText('Phone'), '03011234567');
     await user.selectOptions(screen.getByLabelText('Package'), '1');
     await user.click(screen.getByRole('button', { name: 'Save member' }));
-    await waitFor(() => expect(screen.getByText('profile page')).toBeTruthy());
+    await screen.findByRole('button', { name: 'Skip for now' });
     const post = h.api.mock.calls.find(([p, o]) => p === '/members' && o?.method === 'POST');
     expect(post[1].body).not.toHaveProperty('trainerCommissionPct');
+    await user.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(screen.getByText('profile page')).toBeTruthy());
   });
 
   it('shows trainer commission to the owner', async () => {
@@ -69,7 +71,7 @@ describe('MemberForm (add)', () => {
     expect(screen.getByRole('option', { name: /Ladies/ })).toBeTruthy();
   });
 
-  it('submits a new member and goes to the profile', async () => {
+  it('submits a new member, shows the enrollment step, then goes to the profile on skip', async () => {
     const user = userEvent.setup();
     renderAdd();
     await screen.findByRole('option', { name: /Gold/ });
@@ -77,11 +79,13 @@ describe('MemberForm (add)', () => {
     await user.type(screen.getByLabelText('Phone'), '03011234567');
     await user.selectOptions(screen.getByLabelText('Package'), '1');
     await user.click(screen.getByRole('button', { name: 'Save member' }));
-    await waitFor(() => expect(screen.getByText('profile page')).toBeTruthy());
+    await screen.findByRole('button', { name: 'Enroll fingerprint' });
     const post = h.api.mock.calls.find(([p, o]) => p === '/members' && o?.method === 'POST');
     expect(post[1].body).toMatchObject({
       name: 'Ali Raza', phone: '03011234567', gender: 'male', packageId: 1, monthlyFee: 3000,
     });
+    await user.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(screen.getByText('profile page')).toBeTruthy());
   });
 
   it('shows the server error', async () => {

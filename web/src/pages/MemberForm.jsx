@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import EnrollFingerprintStep from '../components/EnrollFingerprintStep.jsx';
 import { PERIOD_LABELS, money } from '../lib/format.js';
 
 const BLANK = {
@@ -24,6 +25,7 @@ export default function MemberForm() {
   const [original, setOriginal] = useState({ trainerId: '', trainerName: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [newMemberId, setNewMemberId] = useState(null);
 
   useEffect(() => {
     api('/packages').then((d) => setPackages(d.packages.filter((p) => p.active)));
@@ -91,12 +93,30 @@ export default function MemberForm() {
             ...(isOwner ? { trainerCommissionPct: Number(form.trainerCommissionPct || 0) } : {}),
           },
         });
-        navigate(`/members/${member.id}`);
+        setNewMemberId(member.id);
       }
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
+  }
+
+  if (newMemberId) {
+    return (
+      <>
+        <PageHeader
+          title="Add member"
+          sub="Scan the member's fingerprint on the K50 device"
+          back={{ to: '/members', label: 'Members' }}
+        />
+        <EnrollFingerprintStep
+          memberId={newMemberId}
+          deviceUserId={null}
+          showSkip
+          onDone={() => navigate(`/members/${newMemberId}`)}
+        />
+      </>
+    );
   }
 
   return (
