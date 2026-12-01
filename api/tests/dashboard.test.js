@@ -4,7 +4,7 @@ import { createApp } from '../src/app.js';
 import { dashboardFor } from '../src/modules/dashboard/dashboard.service.js';
 import { collectFee, reversePayment } from '../src/modules/fees/fees.service.js';
 import { createExpense } from '../src/modules/expenses/expenses.service.js';
-import { resetDb, makeUser, makeMember, makeHead, makeBankAccount, cashAccountId, loginToken } from './helpers.js';
+import { resetDb, makeUser, makeMember, makeHead, makeBankAccount, cashAccountId, loginToken, makeAttendance } from './helpers.js';
 
 const app = createApp();
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
@@ -66,6 +66,15 @@ describe('dashboardFor', () => {
       cashInHand: 1500, inBanks: 3000, expensesToday: 500, monthCollected: 4000, monthExpenses: 500, monthNet: 3500,
     });
     expect(d.today.collected).toBe(4000);
+  });
+
+  it('includes today\'s attendance stats for the owner', async () => {
+    const a = await member('A');
+    await makeAttendance({ member_id: a, device_user_id: 1, checked_in_at: new Date() });
+    await makeAttendance({ member_id: null, device_user_id: 2, checked_in_at: new Date() });
+    const d = await dashboardFor('owner', TODAY);
+    expect(d.todaysCheckins).toBe(2);
+    expect(d.unmatchedCheckinsToday).toBe(1);
   });
 });
 

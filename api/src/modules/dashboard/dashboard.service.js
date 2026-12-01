@@ -5,6 +5,7 @@ import { memberStats } from '../members/members.service.js';
 import { listAccounts } from '../accounts/accounts.service.js';
 import { expenseStats } from '../expenses/expenses.service.js';
 import { round2 } from '../fees/fees.js';
+import { todaysCheckins, unmatchedCheckinsToday } from '../attendance/attendance.service.js';
 
 const count = async (q) => Number((await q.count({ n: '*' }).first()).n);
 
@@ -34,6 +35,10 @@ export async function dashboardFor(role, today = todayStr()) {
     })),
   };
   if (role !== 'owner') return payload;
+
+  const [checkins, unmatched] = await Promise.all([todaysCheckins(), unmatchedCheckinsToday()]);
+  payload.todaysCheckins = Number(checkins.count);
+  payload.unmatchedCheckinsToday = Number(unmatched.count);
 
   const accounts = await listAccounts();
   const expenses = await expenseStats(today);
