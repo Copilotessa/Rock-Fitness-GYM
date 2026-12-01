@@ -189,11 +189,11 @@ describe('cash-bank-ledger report', () => {
 });
 
 describe('financial reports over HTTP', () => {
-  it('lists all seven reports for the owner, in spec order', async () => {
+  it('lists all eight reports for the owner, in spec order', async () => {
     const t = await login('owner');
     const res = await request(app).get('/api/reports').set(auth(t));
     expect(res.body.reports.map((x) => x.name)).toEqual([
-      'daily-sales', 'dues', 'expiring', 'trainer-commission', 'member-list', 'cash-bank-ledger', 'expense-summary',
+      'daily-sales', 'dues', 'expiring', 'trainer-commission', 'member-list', 'cash-bank-ledger', 'expense-summary', 'attendance',
     ]);
   });
 

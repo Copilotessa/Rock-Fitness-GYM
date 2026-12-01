@@ -20,6 +20,7 @@ const querySchema = z.object({
   trainerId: z.coerce.number().int().positive().optional(),
   headId: z.coerce.number().int().positive().optional(),
   accountId: z.coerce.number().int().positive().optional(),
+  memberId: z.coerce.number().int().positive().optional(),
 });
 
 const router = Router();

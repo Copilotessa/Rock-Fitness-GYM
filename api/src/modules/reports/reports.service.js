@@ -7,9 +7,10 @@ import dailySales from './definitions/daily-sales.js';
 import trainerCommission from './definitions/trainer-commission.js';
 import expenseSummary from './definitions/expense-summary.js';
 import cashBankLedger from './definitions/cash-bank-ledger.js';
+import attendance from './definitions/attendance.js';
 
 // each definition: { name, title, ownerOnly, usesRange, columns, extra?(query), run(params, today) -> { rows, totals } }
-export const REPORTS = [dailySales, dues, expiring, trainerCommission, memberList, cashBankLedger, expenseSummary];
+export const REPORTS = [dailySales, dues, expiring, trainerCommission, memberList, cashBankLedger, expenseSummary, attendance];
 
 export const listReports = (role) =>
   REPORTS.filter((r) => !r.ownerOnly || role === 'owner').map(({ name, title, usesRange, ownerOnly }) => ({
