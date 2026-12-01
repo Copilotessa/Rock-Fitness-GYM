@@ -1,6 +1,7 @@
 import ZKLib from 'node-zklib';
 
 const CMD_USER_WRQ = 8;
+const CMD_USERTEMP_RRQ = 9;
 const CMD_ACK_OK = 2000;
 
 function buildUserRecord({ uid, role, password, name, cardno, userId }) {
@@ -53,5 +54,17 @@ export async function writeUser(host, port, { uid, name, userId }) {
     if (code !== CMD_ACK_OK) {
       throw new Error(`Device rejected user write (code ${code})`);
     }
+  });
+}
+
+export async function getUserTemplateExists(host, port, uid) {
+  return withDevice(host, port, async (zk) => {
+    const payload = Buffer.alloc(4);
+    payload.writeUInt16LE(uid, 0);
+    payload.writeUInt8(0, 2); // finger index
+    payload.writeUInt8(1, 3); // flag
+    const reply = await zk.executeCmd(CMD_USERTEMP_RRQ, payload);
+    const code = reply.readUInt16LE(0);
+    return code === CMD_ACK_OK && reply.length > 8;
   });
 }
