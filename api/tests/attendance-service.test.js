@@ -32,6 +32,34 @@ describe('syncAttendance', () => {
     expect(rows[0].member_status_at_checkin).not.toBe('unknown');
   });
 
+  it('treats a grace-period member as active at checkin, not inactive', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7', status: 'grace' } });
+    deviceClient.fetchAttendances.mockResolvedValue([
+      { userSn: 1, deviceUserId: '7', recordTime: new Date('2026-12-01T09:00:00'), ip: '192.168.1.201' },
+    ]);
+
+    await syncAttendance({ host: '192.168.1.201', port: 4370 });
+
+    const rows = await db('attendance').select();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].member_id).toBe(memberId);
+    expect(rows[0].member_status_at_checkin).toBe('active');
+  });
+
+  it('flags a member whose membership has actually expired as inactive at checkin', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7', status: 'expired' } });
+    deviceClient.fetchAttendances.mockResolvedValue([
+      { userSn: 1, deviceUserId: '7', recordTime: new Date('2026-12-01T09:00:00'), ip: '192.168.1.201' },
+    ]);
+
+    await syncAttendance({ host: '192.168.1.201', port: 4370 });
+
+    const rows = await db('attendance').select();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].member_id).toBe(memberId);
+    expect(rows[0].member_status_at_checkin).toBe('inactive');
+  });
+
   it('stores an unmatched record with null member_id and status unknown', async () => {
     deviceClient.fetchAttendances.mockResolvedValue([
       { userSn: 1, deviceUserId: '999', recordTime: new Date('2026-12-01T09:00:00'), ip: '192.168.1.201' },
@@ -119,6 +147,15 @@ describe('enrollFingerprint', () => {
     deviceClient.writeUser.mockRejectedValue(new Error('connect ETIMEDOUT'));
 
     await expect(enrollFingerprint(memberId, { host: '192.168.1.201', port: 4370 })).rejects.toThrow();
+  });
+
+  it('throws a clear "device not configured" error instead of attempting a connection when host is empty', async () => {
+    const memberId = await makeMember({ member: { device_user_id: null } });
+
+    await expect(enrollFingerprint(memberId, { host: '', port: 4370 })).rejects.toMatchObject({
+      code: 'DEVICE_NOT_CONFIGURED',
+    });
+    expect(deviceClient.writeUser).not.toHaveBeenCalled();
   });
 });
 

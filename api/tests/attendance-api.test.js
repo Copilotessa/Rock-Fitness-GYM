@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { setSetting } from '../src/modules/settings/settings.service.js';
 import { resetDb, makeMember, makeAttendance, tokenFor } from './helpers.js';
 
 vi.mock('../src/modules/attendance/device.client.js', () => ({
@@ -10,7 +11,10 @@ vi.mock('../src/modules/attendance/device.client.js', () => ({
 }));
 
 const app = createApp();
-beforeEach(resetDb);
+beforeEach(async () => {
+  await resetDb();
+  await setSetting('k50Host', '192.168.1.201');
+});
 
 describe('GET /api/attendance/member/:id', () => {
   it('returns attendance history for a member, newest first', async () => {
@@ -82,6 +86,17 @@ describe('POST /api/members/:id/enroll-fingerprint', () => {
       .post('/api/members/999999/enroll-fingerprint')
       .set('Authorization', `Bearer ${t}`);
     expect(res.status).toBe(404);
+  });
+
+  it('returns a clear error when the device is not configured, instead of attempting a connection', async () => {
+    await setSetting('k50Host', '');
+    const memberId = await makeMember({ member: { device_user_id: null } });
+    const t = await tokenFor(app, 'staff');
+    const res = await request(app)
+      .post(`/api/members/${memberId}/enroll-fingerprint`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('DEVICE_NOT_CONFIGURED');
   });
 });
 

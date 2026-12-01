@@ -26,7 +26,7 @@ export async function syncAttendance({ host, port }) {
       member_id: member ? member.id : null,
       device_user_id: deviceUserId,
       checked_in_at: record.recordTime,
-      member_status_at_checkin: member ? member.status === 'active' ? 'active' : 'inactive' : 'unknown',
+      member_status_at_checkin: member ? (['active', 'grace'].includes(member.status) ? 'active' : 'inactive') : 'unknown',
     };
 
     const exists = await db('attendance')
@@ -47,6 +47,8 @@ export async function nextDeviceUid({ host, port }) {
 }
 
 export async function enrollFingerprint(memberId, { host, port }) {
+  if (!host) throw new AppError(400, 'DEVICE_NOT_CONFIGURED', 'Fingerprint device not configured');
+
   const member = await db('members').where({ id: memberId }).first();
   if (!member) throw new AppError(404, 'NOT_FOUND', 'Member not found');
 
