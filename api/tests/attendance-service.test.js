@@ -6,10 +6,13 @@ vi.mock('../src/modules/attendance/device.client.js', () => ({
   fetchUsers: vi.fn(),
   fetchAttendances: vi.fn(),
   writeUser: vi.fn(),
+  getUserTemplateExists: vi.fn(),
 }));
 
 import * as deviceClient from '../src/modules/attendance/device.client.js';
-import { syncAttendance, enrollFingerprint, nextDeviceUid } from '../src/modules/attendance/attendance.service.js';
+import {
+  syncAttendance, enrollFingerprint, nextDeviceUid, checkFingerprintEnrolled,
+} from '../src/modules/attendance/attendance.service.js';
 
 beforeEach(async () => {
   await resetDb();
@@ -186,5 +189,50 @@ describe('member deleted after attendance history exists', () => {
     const rows = await db('attendance').select();
     expect(rows).toHaveLength(1);
     expect(rows[0].member_id).toBeNull();
+  });
+});
+
+describe('checkFingerprintEnrolled', () => {
+  it('returns enrolled: true when the device reports a template exists', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '5' } });
+    deviceClient.getUserTemplateExists.mockResolvedValue(true);
+
+    const result = await checkFingerprintEnrolled(memberId, { host: '192.168.1.201', port: 4370 });
+
+    expect(result).toEqual({ enrolled: true });
+    expect(deviceClient.getUserTemplateExists).toHaveBeenCalledWith('192.168.1.201', 4370, 5);
+  });
+
+  it('returns enrolled: false when the device reports no template', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '5' } });
+    deviceClient.getUserTemplateExists.mockResolvedValue(false);
+
+    const result = await checkFingerprintEnrolled(memberId, { host: '192.168.1.201', port: 4370 });
+
+    expect(result).toEqual({ enrolled: false });
+  });
+
+  it('returns enrolled: false without contacting the device when there is no device_user_id yet', async () => {
+    const memberId = await makeMember({ member: { device_user_id: null } });
+
+    const result = await checkFingerprintEnrolled(memberId, { host: '192.168.1.201', port: 4370 });
+
+    expect(result).toEqual({ enrolled: false });
+    expect(deviceClient.getUserTemplateExists).not.toHaveBeenCalled();
+  });
+
+  it('throws a clear "device not configured" error instead of attempting a connection when host is empty', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '5' } });
+
+    await expect(checkFingerprintEnrolled(memberId, { host: '', port: 4370 })).rejects.toMatchObject({
+      code: 'DEVICE_NOT_CONFIGURED',
+    });
+    expect(deviceClient.getUserTemplateExists).not.toHaveBeenCalled();
+  });
+
+  it('404s for a nonexistent member', async () => {
+    await expect(checkFingerprintEnrolled(999999, { host: '192.168.1.201', port: 4370 })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 });

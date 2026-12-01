@@ -64,6 +64,18 @@ export async function enrollFingerprint(memberId, { host, port }) {
   return { deviceUserId: userId };
 }
 
+export async function checkFingerprintEnrolled(memberId, { host, port }) {
+  if (!host) throw new AppError(400, 'DEVICE_NOT_CONFIGURED', 'Fingerprint device not configured');
+
+  const member = await db('members').where({ id: memberId }).first();
+  if (!member) throw new AppError(404, 'NOT_FOUND', 'Member not found');
+
+  if (!member.device_user_id) return { enrolled: false };
+
+  const enrolled = await deviceClient.getUserTemplateExists(host, port, Number(member.device_user_id));
+  return { enrolled };
+}
+
 export async function todaysCheckins() {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
