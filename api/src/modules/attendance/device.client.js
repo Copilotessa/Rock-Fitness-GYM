@@ -1,12 +1,13 @@
 import ZKLib from 'node-zklib';
 
 const CMD_USER_WRQ = 8;
-const CMD_USERTEMP_RRQ = 9;
+// Undocumented device command for reading one user's fingerprint template by
+// (uid, finger index) - CMD_USERTEMP_RRQ (9) is a different, bulk-read command.
+const CMD_GET_USERTEMP = 88;
 const CMD_ACK_OK = 2000;
-// ACK replies are 8 bytes; a template-exists reply carries extra payload beyond that
-const ACK_HEADER_LENGTH = 8;
+const CMD_PREPARE_DATA = 1500;
+const CMD_DATA = 1501;
 const FINGER_INDEX = 0;
-const TEMPLATE_EXISTS_FLAG = 1;
 
 function buildUserRecord({ uid, role, password, name, cardno, userId }) {
   const buf = Buffer.alloc(72);
@@ -63,12 +64,11 @@ export async function writeUser(host, port, { uid, name, userId }) {
 
 export async function getUserTemplateExists(host, port, uid) {
   return withDevice(host, port, async (zk) => {
-    const payload = Buffer.alloc(4);
+    const payload = Buffer.alloc(3);
     payload.writeUInt16LE(uid, 0);
-    payload.writeUInt8(FINGER_INDEX, 2);
-    payload.writeUInt8(TEMPLATE_EXISTS_FLAG, 3);
-    const reply = await zk.executeCmd(CMD_USERTEMP_RRQ, payload);
+    payload.writeInt8(FINGER_INDEX, 2);
+    const reply = await zk.executeCmd(CMD_GET_USERTEMP, payload);
     const code = reply.readUInt16LE(0);
-    return code === CMD_ACK_OK && reply.length > ACK_HEADER_LENGTH;
+    return code === CMD_DATA || code === CMD_PREPARE_DATA;
   });
 }
