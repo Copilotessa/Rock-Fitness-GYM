@@ -13,6 +13,11 @@ export async function syncAttendance({ host, port }) {
 
   for (const record of records) {
     const deviceUserId = Number(record.deviceUserId);
+    if (Number.isNaN(deviceUserId)) {
+      console.error('attendance poll: skipping record with invalid deviceUserId:', record.deviceUserId);
+      continue;
+    }
+
     const member = await db('members')
       .where({ device_user_id: record.deviceUserId })
       .first();

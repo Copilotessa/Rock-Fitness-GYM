@@ -84,3 +84,23 @@ describe('POST /api/members/:id/enroll-fingerprint', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('owner can also access attendance routes', () => {
+  it('owner can enroll a member', async () => {
+    const memberId = await makeMember({ member: { device_user_id: null } });
+    const t = await tokenFor(app, 'owner');
+    const res = await request(app)
+      .post(`/api/members/${memberId}/enroll-fingerprint`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(200);
+  });
+
+  it('owner can view member attendance history', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '1' } });
+    const t = await tokenFor(app, 'owner');
+    const res = await request(app)
+      .get(`/api/attendance/member/${memberId}`)
+      .set('Authorization', `Bearer ${t}`);
+    expect(res.status).toBe(200);
+  });
+});

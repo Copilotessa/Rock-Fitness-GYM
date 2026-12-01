@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { db } from '../src/db/connection.js';
-import { resetDb, makeMember } from './helpers.js';
+import { resetDb, makeMember, makeAttendance } from './helpers.js';
 
 vi.mock('../src/modules/attendance/device.client.js', () => ({
   fetchUsers: vi.fn(),
@@ -119,5 +119,35 @@ describe('enrollFingerprint', () => {
     deviceClient.writeUser.mockRejectedValue(new Error('connect ETIMEDOUT'));
 
     await expect(enrollFingerprint(memberId, { host: '192.168.1.201', port: 4370 })).rejects.toThrow();
+  });
+});
+
+describe('syncAttendance malformed data handling', () => {
+  it('skips a record with an unparseable deviceUserId rather than crashing the whole poll', async () => {
+    deviceClient.fetchAttendances.mockResolvedValue([
+      { userSn: 1, deviceUserId: 'not-a-number', recordTime: new Date('2026-12-01T09:00:00'), ip: '192.168.1.201' },
+      { userSn: 2, deviceUserId: '7', recordTime: new Date('2026-12-01T09:05:00'), ip: '192.168.1.201' },
+    ]);
+    await makeMember({ member: { device_user_id: '7' } });
+
+    await expect(syncAttendance({ host: '192.168.1.201', port: 4370 })).resolves.not.toThrow();
+
+    const rows = await db('attendance').select();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].device_user_id).toBe(7);
+  });
+});
+
+describe('member deleted after attendance history exists', () => {
+  it('keeps the attendance row with a null member_id when the member is deleted', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7' } });
+    await makeAttendance({ member_id: memberId, device_user_id: 7 });
+
+    await db('memberships').where({ member_id: memberId }).del();
+    await db('members').where({ id: memberId }).del();
+
+    const rows = await db('attendance').select();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].member_id).toBeNull();
   });
 });
