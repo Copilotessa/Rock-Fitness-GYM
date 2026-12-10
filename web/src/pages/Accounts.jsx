@@ -29,7 +29,7 @@ export default function Accounts() {
       if (form.id) {
         await api(`/accounts/${form.id}`, {
           method: 'PATCH',
-          body: { name: form.name, provider: form.provider, accountNumber: form.accountNumber },
+          body: { name: form.name, provider: form.provider || undefined, accountNumber: form.accountNumber || undefined },
         });
       } else {
         await api('/accounts', {

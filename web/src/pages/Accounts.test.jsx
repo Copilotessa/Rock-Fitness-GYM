@@ -14,6 +14,7 @@ beforeEach(() => {
       { id: 1, name: 'Cash book', type: 'cash', balance: 12500, active: true },
       { id: 2, name: 'HBL Current', type: 'bank', provider: 'HBL', accountNumber: '111', balance: 40000, active: true },
       { id: 3, name: 'Gym JazzCash', type: 'mobile_wallet', provider: 'JazzCash', accountNumber: '0300', balance: 5000, active: true },
+      { id: 4, name: 'Plain Bank', type: 'bank', balance: 1000, active: true },
     ],
   });
 });
@@ -44,6 +45,25 @@ describe('Accounts page', () => {
     await screen.findByText('HBL Current');
     await userEvent.click(screen.getAllByText('Edit')[0]);
     expect(screen.getByDisplayValue('HBL Current')).toBeTruthy();
+    expect(screen.getByDisplayValue('HBL')).toBeTruthy();
     expect(screen.getByDisplayValue('111')).toBeTruthy();
+  });
+
+  it('edits a bank account with no provider set without sending blank fields', async () => {
+    h.auth.user = { role: 'owner' };
+    const { default: userEvent } = await import('@testing-library/user-event');
+    render(<MemoryRouter><Accounts /></MemoryRouter>);
+    await screen.findByText('Plain Bank');
+    await userEvent.click(screen.getAllByText('Edit')[2]);
+    const nameInput = screen.getByDisplayValue('Plain Bank');
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, 'Plain Bank Renamed');
+    h.api.mockReset();
+    h.api.mockResolvedValue({ accounts: [] });
+    await userEvent.click(screen.getByText('Save'));
+    expect(h.api).toHaveBeenCalledWith('/accounts/4', expect.objectContaining({
+      method: 'PATCH',
+      body: expect.objectContaining({ name: 'Plain Bank Renamed', provider: undefined, accountNumber: undefined }),
+    }));
   });
 });
