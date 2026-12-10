@@ -12,7 +12,7 @@ const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => {
 }, 'Invalid date');
 const createSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  type: z.enum(['bank', 'mobile_wallet']).optional().default('bank'),
+  type: z.enum(['bank', 'mobile_wallet']),
   provider: z.string().trim().min(1).max(40).optional(),
   accountNumber: z.string().trim().min(1).max(40).optional(),
   openingBalance: z.number().min(0).max(1_000_000_000).optional(),

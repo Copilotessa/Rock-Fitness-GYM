@@ -31,7 +31,7 @@ describe('accounts API', () => {
   it('lets only the owner add a bank account', async () => {
     const staff = await tokenFor(app, 'staff');
     const owner = await tokenFor(app, 'owner');
-    const body = { name: 'Meezan', openingBalance: 5000 };
+    const body = { name: 'Meezan', type: 'bank', openingBalance: 5000 };
     expect((await request(app).post('/api/accounts').set(auth(staff)).send(body)).status).toBe(403);
     const ok = await request(app).post('/api/accounts').set(auth(owner)).send(body);
     expect(ok.status).toBe(201);
