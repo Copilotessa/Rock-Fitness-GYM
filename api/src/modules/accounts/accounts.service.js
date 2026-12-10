@@ -55,15 +55,17 @@ export async function createAccount({ name, type, provider, accountNumber, openi
 }
 
 export async function updateAccount(id, { name, provider, accountNumber, active }, actorId) {
-  const before = await getAccount(id);
-  const changes = {};
-  if (name !== undefined) changes.name = name;
-  if (provider !== undefined) changes.provider = provider || null;
-  if (accountNumber !== undefined) changes.account_number = accountNumber || null;
-  if (active !== undefined) changes.active = active;
   await db.transaction(async (trx) => {
-    await trx('accounts').where({ id }).update(changes);
-    await recordAudit({ actorId, entity: 'account', entityId: id, action: 'update', before, after: changes }, trx);
+    const old = await trx('accounts').where({ id }).forUpdate().first();
+    if (!old) throw new AppError(404, 'NOT_FOUND', 'Account not found');
+    const next = {
+      name: name ?? old.name,
+      provider: provider !== undefined ? (provider || null) : old.provider,
+      account_number: accountNumber !== undefined ? (accountNumber || null) : old.account_number,
+      active: active !== undefined ? active : old.active,
+    };
+    await trx('accounts').where({ id }).update(next);
+    await recordAudit({ actorId, entity: 'account', entityId: id, action: 'update', before: old, after: next }, trx);
   });
   return getAccount(id);
 }
