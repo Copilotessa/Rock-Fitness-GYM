@@ -7,6 +7,8 @@ const toAccount = async (a) => ({
   id: a.id,
   name: a.name,
   type: a.type,
+  provider: a.provider,
+  accountNumber: a.account_number,
   openingBalance: a.opening_balance,
   active: !!a.active,
   balance: await balanceOf(a.id),
@@ -37,11 +39,31 @@ export async function resolveAccountId(trx, accountId) {
   return row.id;
 }
 
-export async function createBankAccount({ name, openingBalance = 0 }, actorId) {
+export async function createAccount({ name, type, provider, accountNumber, openingBalance = 0 }, actorId) {
   const id = await db.transaction(async (trx) => {
-    const [newId] = await trx('accounts').insert({ name, type: 'bank', opening_balance: round2(openingBalance) });
-    await recordAudit({ actorId, entity: 'account', entityId: newId, action: 'create', after: { name, openingBalance } }, trx);
+    const [newId] = await trx('accounts').insert({
+      name,
+      type,
+      provider: provider || null,
+      account_number: accountNumber || null,
+      opening_balance: round2(openingBalance),
+    });
+    await recordAudit({ actorId, entity: 'account', entityId: newId, action: 'create', after: { name, type, provider, accountNumber, openingBalance } }, trx);
     return newId;
+  });
+  return getAccount(id);
+}
+
+export async function updateAccount(id, { name, provider, accountNumber, active }, actorId) {
+  const before = await getAccount(id);
+  const changes = {};
+  if (name !== undefined) changes.name = name;
+  if (provider !== undefined) changes.provider = provider || null;
+  if (accountNumber !== undefined) changes.account_number = accountNumber || null;
+  if (active !== undefined) changes.active = active;
+  await db.transaction(async (trx) => {
+    await trx('accounts').where({ id }).update(changes);
+    await recordAudit({ actorId, entity: 'account', entityId: id, action: 'update', before, after: changes }, trx);
   });
   return getAccount(id);
 }

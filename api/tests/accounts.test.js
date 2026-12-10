@@ -38,6 +38,51 @@ describe('accounts API', () => {
     expect(ok.body.account).toMatchObject({ name: 'Meezan', type: 'bank', balance: 5000 });
   });
 
+  it('creates a mobile wallet account with provider and account number', async () => {
+    const owner = await tokenFor(app, 'owner');
+    const body = { name: 'Gym JazzCash', type: 'mobile_wallet', provider: 'JazzCash', accountNumber: '03001234567' };
+    const res = await request(app).post('/api/accounts').set(auth(owner)).send(body);
+    expect(res.status).toBe(201);
+    expect(res.body.account).toMatchObject({
+      name: 'Gym JazzCash', type: 'mobile_wallet', provider: 'JazzCash', accountNumber: '03001234567', balance: 0,
+    });
+  });
+
+  it('rejects a mobile wallet account with no provider', async () => {
+    const owner = await tokenFor(app, 'owner');
+    const body = { name: 'Gym Wallet', type: 'mobile_wallet', accountNumber: '03001234567' };
+    const res = await request(app).post('/api/accounts').set(auth(owner)).send(body);
+    expect(res.status).toBe(400);
+  });
+
+  it('creates a bank account with a provider name', async () => {
+    const owner = await tokenFor(app, 'owner');
+    const body = { name: 'Gym HBL', type: 'bank', provider: 'HBL', accountNumber: 'PK00HBL0000000000001', openingBalance: 1000 };
+    const res = await request(app).post('/api/accounts').set(auth(owner)).send(body);
+    expect(res.status).toBe(201);
+    expect(res.body.account).toMatchObject({ name: 'Gym HBL', type: 'bank', provider: 'HBL', accountNumber: 'PK00HBL0000000000001' });
+  });
+
+  it('lets the owner edit an account, but not staff', async () => {
+    const owner = await tokenFor(app, 'owner');
+    const staff = await tokenFor(app, 'staff');
+    const id = await makeBankAccount({ name: 'Old Name', provider: 'HBL', account_number: '111' });
+    const staffRes = await request(app).patch(`/api/accounts/${id}`).set(auth(staff)).send({ name: 'New Name' });
+    expect(staffRes.status).toBe(403);
+    const ownerRes = await request(app).patch(`/api/accounts/${id}`).set(auth(owner)).send({ name: 'New Name', accountNumber: '222' });
+    expect(ownerRes.status).toBe(200);
+    expect(ownerRes.body.account).toMatchObject({ name: 'New Name', accountNumber: '222', provider: 'HBL' });
+  });
+
+  it('includes provider and account number in the staff view, but not balance', async () => {
+    const staff = await tokenFor(app, 'staff');
+    await makeBankAccount({ name: 'Gym HBL', provider: 'HBL', account_number: '333' });
+    const res = await request(app).get('/api/accounts').set(auth(staff));
+    const acc = res.body.accounts.find((a) => a.name === 'Gym HBL');
+    expect(acc).toMatchObject({ provider: 'HBL', accountNumber: '333' });
+    expect(acc.balance).toBeUndefined();
+  });
+
   it('shows the ledger for a date range with a running balance', async () => {
     const t = await tokenFor(app, 'owner');
     const id = await makeBankAccount({ opening_balance: 100 });

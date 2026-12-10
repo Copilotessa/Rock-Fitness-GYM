@@ -24,7 +24,7 @@ describe('staff cannot read owner-level money', () => {
     const cash = await cashAccountId();
     const s = await request(app).get('/api/accounts').set(auth(staff));
     expect(s.status).toBe(200);
-    expect(Object.keys(s.body.accounts[0]).sort()).toEqual(['active', 'id', 'name', 'type']);
+    expect(Object.keys(s.body.accounts[0]).sort()).toEqual(['accountNumber', 'active', 'id', 'name', 'provider', 'type']);
     const o = await request(app).get('/api/accounts').set(auth(owner));
     expect(o.body.accounts[0]).toHaveProperty('balance');
     expect(o.body.accounts[0]).toHaveProperty('openingBalance');
