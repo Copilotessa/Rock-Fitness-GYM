@@ -12,7 +12,8 @@ beforeEach(() => {
   h.api.mockResolvedValue({
     accounts: [
       { id: 1, name: 'Cash book', type: 'cash', balance: 12500, active: true },
-      { id: 2, name: 'HBL Current', type: 'bank', balance: 40000, active: true },
+      { id: 2, name: 'HBL Current', type: 'bank', provider: 'HBL', accountNumber: '111', balance: 40000, active: true },
+      { id: 3, name: 'Gym JazzCash', type: 'mobile_wallet', provider: 'JazzCash', accountNumber: '0300', balance: 5000, active: true },
     ],
   });
 });
@@ -23,5 +24,26 @@ describe('Accounts page', () => {
     expect(await screen.findByText('HBL Current')).toBeTruthy();
     expect(screen.getAllByText('Rs 12,500').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Rs 40,000').length).toBeGreaterThan(0);
+  });
+
+  it('labels a mobile wallet tile with its provider', async () => {
+    render(<MemoryRouter><Accounts /></MemoryRouter>);
+    expect(await screen.findByText('JazzCash')).toBeTruthy();
+  });
+
+  it('hides the edit action from staff', async () => {
+    render(<MemoryRouter><Accounts /></MemoryRouter>);
+    await screen.findByText('HBL Current');
+    expect(screen.queryByText('Edit')).toBeNull();
+  });
+
+  it('shows the owner an edit action that opens a pre-filled form', async () => {
+    h.auth.user = { role: 'owner' };
+    const { default: userEvent } = await import('@testing-library/user-event');
+    render(<MemoryRouter><Accounts /></MemoryRouter>);
+    await screen.findByText('HBL Current');
+    await userEvent.click(screen.getAllByText('Edit')[0]);
+    expect(screen.getByDisplayValue('HBL Current')).toBeTruthy();
+    expect(screen.getByDisplayValue('111')).toBeTruthy();
   });
 });
