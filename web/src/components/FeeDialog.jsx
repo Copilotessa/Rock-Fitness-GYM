@@ -98,7 +98,7 @@ export default function FeeDialog({ memberId, memberName, onClose, onDone }) {
             <label className="field"><span>Account</span>
               <select className="input" value={f.accountId} onChange={set('accountId')}>
                 <option value="">Cash book</option>
-                {accounts.filter((a) => a.type === 'bank').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {accounts.filter((a) => a.type === 'bank' || a.type === 'mobile_wallet').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
             </label>
             <label className="field"><span>Coupon code</span>
