@@ -107,18 +107,19 @@ export async function getProofPath(id) {
  * value available without a migration — hence claiming directly to the final status rather than
  * via a transitional state.
  */
-async function claimPending(id, finalStatus, extraFields) {
-  // Pre-read purely to distinguish a 404 (no such request) from a 409 (already reviewed) up
-  // front; it is not relied on for correctness — the conditional UPDATE below is what actually
-  // closes the race, by only ever affecting a row that is still 'pending' at write time.
-  const row = await db('registration_requests').where({ id }).first();
-  if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
-  if (row.status !== 'pending') throw new AppError(409, 'ALREADY_REVIEWED', 'This request was already reviewed');
+async function claimPending(id, finalStatus, extraFields = {}) {
+  // Do the conditional UPDATE first — it is the only thing that actually closes the race. Only
+  // fall back to a read afterwards, to tell a 404 (no such request) apart from a 409 (already
+  // reviewed) for the response.
   const affected = await db('registration_requests')
     .where({ id, status: 'pending' })
     .update({ status: finalStatus, ...extraFields });
-  if (affected === 0) throw new AppError(409, 'ALREADY_REVIEWED', 'This request was already reviewed');
-  return row;
+  if (affected === 0) {
+    const row = await db('registration_requests').where({ id }).first();
+    if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
+    throw new AppError(409, 'ALREADY_REVIEWED', 'This request was already reviewed');
+  }
+  return db('registration_requests').where({ id }).first();
 }
 
 export async function approveRegistrationRequest(id, actor) {

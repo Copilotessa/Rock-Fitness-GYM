@@ -246,8 +246,9 @@ describe('staff registration review', () => {
 
   it('approve returns 409 via the atomic conditional-update when the row is already approved', async () => {
     // Deterministically exercises the `affected === 0` branch of claimPending's conditional
-    // UPDATE ... WHERE status = 'pending', by pre-setting the row to 'approved' out from under
-    // the pre-read check, guaranteeing the conditional update itself affects 0 rows.
+    // UPDATE ... WHERE status = 'pending': pre-setting the row to 'approved' before the request
+    // is sent means the UPDATE's WHERE clause matches 0 rows, so the fallback read finds the row
+    // exists but isn't pending, and claimPending throws the 409.
     const t = await tokenFor(app, 'owner');
     const reg = await makeRegistrationRequest();
 
