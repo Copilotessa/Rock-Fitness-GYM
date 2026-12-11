@@ -201,7 +201,7 @@ describe('staff registration review', () => {
     expect(Number(payment.paid)).toBe(1800);
   });
 
-  it('approving twice returns 409 the second time', async () => {
+  it('approving twice returns 409 the second time, and creates only one member/payment', async () => {
     const t = await tokenFor(app, 'owner');
     const reg = await makeRegistrationRequest();
     const first = await request(app)
@@ -212,6 +212,51 @@ describe('staff registration review', () => {
       .post(`/api/registration-requests/${reg.id}/approve`)
       .set(auth(t));
     expect(second.status).toBe(409);
+
+    const row = await db('registration_requests').where({ id: reg.id }).first();
+    const members = await db('members').where({ id: row.member_id });
+    expect(members).toHaveLength(1);
+    const payments = await db('fee_payments').where({ member_id: row.member_id });
+    expect(payments).toHaveLength(1);
+  });
+
+  it('racing two concurrent approvals results in exactly one success and one member/payment', async () => {
+    const t = await tokenFor(app, 'owner');
+    const reg = await makeRegistrationRequest();
+
+    const [first, second] = await Promise.all([
+      request(app).post(`/api/registration-requests/${reg.id}/approve`).set(auth(t)),
+      request(app).post(`/api/registration-requests/${reg.id}/approve`).set(auth(t)),
+    ]);
+
+    const statuses = [first.status, second.status].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    const row = await db('registration_requests').where({ id: reg.id }).first();
+    expect(row.status).toBe('approved');
+    const members = await db('members').where({ id: row.member_id });
+    expect(members).toHaveLength(1);
+    const payments = await db('fee_payments').where({ member_id: row.member_id });
+    expect(payments).toHaveLength(1);
+  });
+
+  it('non-owner staff cannot approve a registration request', async () => {
+    const staff = await tokenFor(app, 'staff');
+    const reg = await makeRegistrationRequest();
+    const res = await request(app)
+      .post(`/api/registration-requests/${reg.id}/approve`)
+      .set(auth(staff));
+    expect(res.status).toBe(403);
+  });
+
+  it('non-owner staff cannot reject a registration request', async () => {
+    const staff = await tokenFor(app, 'staff');
+    const reg = await makeRegistrationRequest();
+    const res = await request(app)
+      .post(`/api/registration-requests/${reg.id}/reject`)
+      .set(auth(staff))
+      .send({ reason: 'Could not verify payment' });
+    expect(res.status).toBe(403);
   });
 
   it('rejects a pending request with a reason, creates no member', async () => {

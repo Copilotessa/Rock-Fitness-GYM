@@ -91,15 +91,32 @@ export async function getRegistrationRequest(id) {
   return toRegistrationRequest(row);
 }
 
-async function getPendingOrThrow(id) {
+/**
+ * Atomically claims a pending registration request by moving it straight to its final status in
+ * one conditional UPDATE, so two concurrent reviews of the same request can't both pass the
+ * pending check before either writes (TOCTOU). The `registration_requests.status` column is a
+ * MySQL/Knex enum of only pending/approved/rejected, so there is no intermediate "reviewing"
+ * value available without a migration — hence claiming directly to the final status rather than
+ * via a transitional state.
+ */
+async function claimPending(id, finalStatus, extraFields) {
   const row = await db('registration_requests').where({ id }).first();
   if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
   if (row.status !== 'pending') throw new AppError(409, 'ALREADY_REVIEWED', 'This request was already reviewed');
+  const affected = await db('registration_requests')
+    .where({ id, status: 'pending' })
+    .update({ status: finalStatus, ...extraFields });
+  if (affected === 0) throw new AppError(409, 'ALREADY_REVIEWED', 'This request was already reviewed');
   return row;
 }
 
 export async function approveRegistrationRequest(id, actor) {
-  const reg = await getPendingOrThrow(id);
+  // Claim the row (pending -> approved) before doing any work, closing the double-approval race.
+  // Known residual limitation: if createMember/collectFee below throws after this claim succeeds,
+  // the request is left "approved" with no member_id set, requiring manual follow-up — full
+  // atomicity would need createMember/collectFee to accept an external transaction, which is a
+  // separate, out-of-scope refactor (they open their own internal transactions today).
+  const reg = await claimPending(id, 'approved', { reviewed_by: actor.id, reviewed_at: db.fn.now() });
 
   const member = await createMember(
     {
@@ -118,9 +135,7 @@ export async function approveRegistrationRequest(id, actor) {
 
   await collectFee(member.id, { accountId: reg.account_id, paid: Number(reg.amount_due) }, actor);
 
-  await db('registration_requests')
-    .where({ id })
-    .update({ status: 'approved', member_id: member.id, reviewed_by: actor.id, reviewed_at: db.fn.now() });
+  await db('registration_requests').where({ id }).update({ member_id: member.id });
 
   await recordAudit({ actorId: actor.id, entity: 'registration_request', entityId: id, action: 'approve', after: { memberId: member.id } });
 
@@ -128,11 +143,9 @@ export async function approveRegistrationRequest(id, actor) {
 }
 
 export async function rejectRegistrationRequest(id, reason, actor) {
-  await getPendingOrThrow(id);
-
-  await db('registration_requests')
-    .where({ id })
-    .update({ status: 'rejected', rejection_reason: reason, reviewed_by: actor.id, reviewed_at: db.fn.now() });
+  // Claim the row (pending -> rejected) atomically; rejection creates nothing, so this single
+  // conditional update is also the complete write — no follow-up step needed.
+  await claimPending(id, 'rejected', { rejection_reason: reason, reviewed_by: actor.id, reviewed_at: db.fn.now() });
 
   await recordAudit({ actorId: actor.id, entity: 'registration_request', entityId: id, action: 'reject', after: { reason } });
 

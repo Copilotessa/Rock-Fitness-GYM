@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import path from 'node:path';
 import { z } from 'zod';
-import { authenticate } from '../auth/auth.middleware.js';
+import { authenticate, requireRole } from '../auth/auth.middleware.js';
 import { asyncHandler, AppError } from '../../shared/errors.js';
 import { idParam } from '../../shared/params.js';
 import { db } from '../../db/connection.js';
@@ -28,12 +28,12 @@ router.get('/:id/proof', asyncHandler(async (req, res) => {
   res.sendFile(path.resolve(UPLOAD_DIR, path.basename(row.proof_image_path)));
 }));
 
-router.post('/:id/approve', asyncHandler(async (req, res) => {
+router.post('/:id/approve', requireRole('owner'), asyncHandler(async (req, res) => {
   const id = idParam(req);
   res.json(await approveRegistrationRequest(id, req.user));
 }));
 
-router.post('/:id/reject', asyncHandler(async (req, res) => {
+router.post('/:id/reject', requireRole('owner'), asyncHandler(async (req, res) => {
   const id = idParam(req);
   const { reason } = rejectSchema.parse(req.body);
   res.json(await rejectRegistrationRequest(id, reason, req.user));
