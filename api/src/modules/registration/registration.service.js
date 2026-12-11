@@ -1,5 +1,8 @@
 import { db } from '../../db/connection.js';
 import { AppError } from '../../shared/errors.js';
+import { createMember } from '../members/members.service.js';
+import { collectFee } from '../fees/fees.service.js';
+import { recordAudit } from '../audit/audit.service.js';
 
 export async function listPublicPackages() {
   const rows = await db('packages').where({ active: true }).select('id', 'name', 'period', 'price', 'gender');
@@ -46,4 +49,92 @@ export async function createRegistrationRequest(input, proofImagePath) {
     status: 'pending',
   });
   return id;
+}
+
+function toRegistrationRequest(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    relativeName: row.relative_name,
+    gender: row.gender,
+    phone: row.phone,
+    nic: row.nic,
+    address: row.address,
+    heightCm: row.height_cm,
+    weightKg: row.weight_kg,
+    packageId: row.package_id,
+    accountId: row.account_id,
+    amountDue: Number(row.amount_due),
+    status: row.status,
+    rejectionReason: row.rejection_reason,
+    memberId: row.member_id,
+    reviewedBy: row.reviewed_by,
+    reviewedAt: row.reviewed_at,
+    createdAt: row.created_at,
+  };
+}
+
+export async function listRegistrationRequests(status) {
+  let query = db('registration_requests as r')
+    .join('packages as p', 'p.id', 'r.package_id')
+    .join('accounts as a', 'a.id', 'r.account_id')
+    .select('r.*', 'p.name as package_name', 'a.name as account_name')
+    .orderBy('r.created_at', 'desc');
+  if (status) query = query.where('r.status', status);
+  const rows = await query;
+  return rows.map((r) => ({ ...toRegistrationRequest(r), packageName: r.package_name, accountName: r.account_name }));
+}
+
+export async function getRegistrationRequest(id) {
+  const row = await db('registration_requests').where({ id }).first();
+  if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
+  return toRegistrationRequest(row);
+}
+
+async function getPendingOrThrow(id) {
+  const row = await db('registration_requests').where({ id }).first();
+  if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
+  if (row.status !== 'pending') throw new AppError(409, 'ALREADY_REVIEWED', 'This request was already reviewed');
+  return row;
+}
+
+export async function approveRegistrationRequest(id, actor) {
+  const reg = await getPendingOrThrow(id);
+
+  const member = await createMember(
+    {
+      name: reg.name,
+      relativeName: reg.relative_name,
+      gender: reg.gender,
+      phone: reg.phone,
+      nic: reg.nic,
+      address: reg.address,
+      heightCm: reg.height_cm,
+      weightKg: reg.weight_kg,
+      packageId: reg.package_id,
+    },
+    actor.id,
+  );
+
+  await collectFee(member.id, { accountId: reg.account_id, paid: Number(reg.amount_due) }, actor);
+
+  await db('registration_requests')
+    .where({ id })
+    .update({ status: 'approved', member_id: member.id, reviewed_by: actor.id, reviewed_at: db.fn.now() });
+
+  await recordAudit({ actorId: actor.id, entity: 'registration_request', entityId: id, action: 'approve', after: { memberId: member.id } });
+
+  return getRegistrationRequest(id);
+}
+
+export async function rejectRegistrationRequest(id, reason, actor) {
+  await getPendingOrThrow(id);
+
+  await db('registration_requests')
+    .where({ id })
+    .update({ status: 'rejected', rejection_reason: reason, reviewed_by: actor.id, reviewed_at: db.fn.now() });
+
+  await recordAudit({ actorId: actor.id, entity: 'registration_request', entityId: id, action: 'reject', after: { reason } });
+
+  return getRegistrationRequest(id);
 }

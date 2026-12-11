@@ -4,9 +4,10 @@ import path from 'node:path';
 import fs from 'fs';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/connection.js';
-import { resetDb, makePackage, makeBankAccount } from './helpers.js';
+import { resetDb, makePackage, makeBankAccount, makeRegistrationRequest, tokenFor } from './helpers.js';
 
 const app = createApp();
+const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const FIXTURE_DIR = path.resolve(__dirname, 'fixtures');
 const UPLOAD_DIR = 'uploads/registration-proofs';
 
@@ -167,5 +168,64 @@ describe('public registration endpoints', () => {
     for (const row of rows) {
       removeProofFile(row);
     }
+  });
+});
+
+describe('staff registration review', () => {
+  it('GET /api/registration-requests/:id/proof requires auth', async () => {
+    const reg = await makeRegistrationRequest();
+    const res = await request(app).get(`/api/registration-requests/${reg.id}/proof`);
+    expect(res.status).toBe(401);
+  });
+
+  it('approves a pending request: creates member, records payment, marks approved', async () => {
+    const t = await tokenFor(app, 'owner');
+    const pkgId = await makePackage({ active: true, price: 1800 });
+    const accountId = await makeBankAccount({ active: true });
+    const reg = await makeRegistrationRequest({ package_id: pkgId, account_id: accountId, amount_due: 1800 });
+
+    const res = await request(app)
+      .post(`/api/registration-requests/${reg.id}/approve`)
+      .set(auth(t));
+
+    expect(res.status).toBe(200);
+    const row = await db('registration_requests').where({ id: reg.id }).first();
+    expect(row.status).toBe('approved');
+    expect(row.member_id).not.toBeNull();
+
+    const member = await db('members').where({ id: row.member_id }).first();
+    expect(member).toBeTruthy();
+
+    const payment = await db('fee_payments').where({ member_id: row.member_id }).first();
+    expect(payment).toBeTruthy();
+    expect(Number(payment.paid)).toBe(1800);
+  });
+
+  it('approving twice returns 409 the second time', async () => {
+    const t = await tokenFor(app, 'owner');
+    const reg = await makeRegistrationRequest();
+    const first = await request(app)
+      .post(`/api/registration-requests/${reg.id}/approve`)
+      .set(auth(t));
+    expect(first.status).toBe(200);
+    const second = await request(app)
+      .post(`/api/registration-requests/${reg.id}/approve`)
+      .set(auth(t));
+    expect(second.status).toBe(409);
+  });
+
+  it('rejects a pending request with a reason, creates no member', async () => {
+    const t = await tokenFor(app, 'owner');
+    const reg = await makeRegistrationRequest();
+    const res = await request(app)
+      .post(`/api/registration-requests/${reg.id}/reject`)
+      .set(auth(t))
+      .send({ reason: 'Could not verify payment' });
+
+    expect(res.status).toBe(200);
+    const row = await db('registration_requests').where({ id: reg.id }).first();
+    expect(row.status).toBe('rejected');
+    expect(row.rejection_reason).toBe('Could not verify payment');
+    expect(row.member_id).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import path from 'path';
 import multer from 'multer';
 import { AppError } from '../../shared/errors.js';
 
-const UPLOAD_DIR = path.resolve('uploads/registration-proofs');
+export const UPLOAD_DIR = path.resolve('uploads/registration-proofs');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const EXT_BY_MIME = {
