@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PageHeader from '../components/PageHeader.jsx';
 import StatCard from '../components/StatCard.jsx';
 import { api, fetchBlobUrl } from '../api/client.js';
@@ -25,6 +25,15 @@ export default function RegistrationRequests() {
 
   useEffect(() => {
     load();
+  }, []);
+
+  const proofUrlsRef = useRef(proofUrls);
+  proofUrlsRef.current = proofUrls;
+
+  useEffect(() => {
+    return () => {
+      Object.values(proofUrlsRef.current).forEach((url) => URL.revokeObjectURL(url));
+    };
   }, []);
 
   async function viewProof(id) {
