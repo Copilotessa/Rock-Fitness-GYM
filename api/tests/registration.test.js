@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import path from 'node:path';
 import fs from 'fs';
@@ -80,5 +80,90 @@ describe('public registration endpoints', () => {
     expect(row.weight_kg).toBeNull();
 
     fs.unlinkSync(path.resolve('uploads/registration-proofs', path.basename(row.proof_image_path)));
+  });
+
+  it('rejects an unsupported mimetype with 400 and creates no row', async () => {
+    const pkg = await makePackage({ active: true });
+    const account = await makeBankAccount({ active: true });
+    const res = await request(app)
+      .post('/api/public/registration-requests')
+      .field('name', 'Bad File')
+      .field('gender', 'male')
+      .field('phone', '03009999999')
+      .field('packageId', String(pkg))
+      .field('accountId', String(account))
+      .attach('proofImage', Buffer.from('not an image'), { filename: 'proof.txt', contentType: 'text/plain' });
+
+    expect(res.status).toBe(400);
+    const count = await db('registration_requests').count('* as c').first();
+    expect(Number(count.c)).toBe(0);
+  });
+
+  it('rejects a second pending request from the same phone with 409', async () => {
+    const pkg = await makePackage({ active: true });
+    const account = await makeBankAccount({ active: true });
+    const uploadDir = path.resolve('uploads/registration-proofs');
+    const submit = () =>
+      request(app)
+        .post('/api/public/registration-requests')
+        .field('name', 'Dup Phone')
+        .field('gender', 'male')
+        .field('phone', '03008888888')
+        .field('packageId', String(pkg))
+        .field('accountId', String(account))
+        .attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
+
+    const first = await submit();
+    expect(first.status).toBe(201);
+    const row = await db('registration_requests').where({ id: first.body.id }).first();
+    fs.unlinkSync(path.resolve('uploads/registration-proofs', path.basename(row.proof_image_path)));
+
+    // multer writes the upload before the service rejects the duplicate, so track new files to remove them.
+    const before = new Set(fs.readdirSync(uploadDir));
+    const second = await submit();
+    expect(second.status).toBe(409);
+    for (const file of fs.readdirSync(uploadDir)) {
+      if (!before.has(file)) fs.unlinkSync(path.join(uploadDir, file));
+    }
+  });
+
+  it('rate limits after 5 requests from one IP within an hour', async () => {
+    // The submit limiter is module-level and shared by every POST in this file, so load a fresh app
+    // instance (with its own limiter) so earlier submissions in this file don't consume the quota.
+    vi.resetModules();
+    const { createApp: createFreshApp } = await import('../src/app.js');
+    const freshApp = createFreshApp();
+
+    const pkg = await makePackage({ active: true });
+    const account = await makeBankAccount({ active: true });
+    const submit = (phone) =>
+      request(freshApp)
+        .post('/api/public/registration-requests')
+        .field('name', 'Rate Limited')
+        .field('gender', 'male')
+        .field('phone', phone)
+        .field('packageId', String(pkg))
+        .field('accountId', String(account))
+        .attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
+
+    for (let i = 0; i < 5; i += 1) {
+      const res = await submit(`03007${String(i).padStart(6, '0')}`);
+      expect(res.status).toBe(201);
+    }
+    // Sent without the file: when the limiter answers 429 mid-upload, the socket is reset before the
+    // multipart body is consumed, which surfaces as ECONNRESET instead of the 429 response.
+    const sixth = await request(freshApp)
+      .post('/api/public/registration-requests')
+      .field('name', 'Rate Limited')
+      .field('gender', 'male')
+      .field('phone', '03007999999')
+      .field('packageId', String(pkg))
+      .field('accountId', String(account));
+    expect(sixth.status).toBe(429);
+
+    const rows = await db('registration_requests').where({ name: 'Rate Limited' });
+    for (const row of rows) {
+      fs.unlinkSync(path.resolve('uploads/registration-proofs', path.basename(row.proof_image_path)));
+    }
   });
 });
