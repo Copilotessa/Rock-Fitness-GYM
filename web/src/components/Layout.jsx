@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', end: true },
+  { to: '/registration-requests', label: 'Requests' },
   { to: '/members', label: 'Members' },
   { to: '/packages', label: 'Packages' },
   { to: '/trainers', label: 'Trainers' },

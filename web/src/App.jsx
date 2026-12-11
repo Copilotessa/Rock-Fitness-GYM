@@ -2,6 +2,8 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
+import RegistrationRequests from './pages/RegistrationRequests.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Settings from './pages/Settings.jsx';
 import Members from './pages/Members.jsx';
@@ -22,6 +24,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
       <Route
         element={
           <ProtectedRoute>
@@ -31,6 +34,7 @@ export default function App() {
       >
         <Route index element={<Dashboard />} />
         <Route path="members" element={<Members />} />
+        <Route path="registration-requests" element={<RegistrationRequests />} />
         <Route path="members/new" element={<MemberForm />} />
         <Route path="members/:id" element={<MemberDetail />} />
         <Route path="members/:id/edit" element={<MemberForm />} />
