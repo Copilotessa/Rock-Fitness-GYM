@@ -1,13 +1,11 @@
 import { Router } from 'express';
-import path from 'node:path';
 import { z } from 'zod';
 import { authenticate, requireRole } from '../auth/auth.middleware.js';
-import { asyncHandler, AppError } from '../../shared/errors.js';
+import { asyncHandler } from '../../shared/errors.js';
 import { idParam } from '../../shared/params.js';
-import { db } from '../../db/connection.js';
-import { UPLOAD_DIR } from './registration.upload.js';
 import {
   listRegistrationRequests,
+  getProofPath,
   approveRegistrationRequest,
   rejectRegistrationRequest,
 } from './registration.service.js';
@@ -15,17 +13,17 @@ import {
 const router = Router();
 router.use(authenticate);
 
-const rejectSchema = z.object({ reason: z.string().min(1).max(255) });
+const rejectSchema = z.object({ reason: z.string().trim().min(1).max(255) });
+const listQuerySchema = z.object({ status: z.enum(['pending', 'approved', 'rejected']).optional() });
 
 router.get('/', asyncHandler(async (req, res) => {
-  res.json({ requests: await listRegistrationRequests(req.query.status) });
+  const { status } = listQuerySchema.parse(req.query);
+  res.json({ requests: await listRegistrationRequests(status) });
 }));
 
 router.get('/:id/proof', asyncHandler(async (req, res) => {
   const id = idParam(req);
-  const row = await db('registration_requests').where({ id }).first();
-  if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
-  res.sendFile(path.resolve(UPLOAD_DIR, path.basename(row.proof_image_path)));
+  res.sendFile(await getProofPath(id));
 }));
 
 router.post('/:id/approve', requireRole('owner'), asyncHandler(async (req, res) => {

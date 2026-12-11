@@ -220,7 +220,11 @@ describe('staff registration review', () => {
     expect(payments).toHaveLength(1);
   });
 
-  it('racing two concurrent approvals results in exactly one success and one member/payment', async () => {
+  it('approving twice in quick succession never creates two members', async () => {
+    // Coarse smoke/regression test: Promise.all does not guarantee both requests clear the
+    // pre-read check before either writes, so this does not reliably exercise the atomic
+    // conditional-update path itself (see the deterministic test below for that). It's still
+    // useful as a regression check that concurrent approvals never double-create.
     const t = await tokenFor(app, 'owner');
     const reg = await makeRegistrationRequest();
 
@@ -229,7 +233,7 @@ describe('staff registration review', () => {
       request(app).post(`/api/registration-requests/${reg.id}/approve`).set(auth(t)),
     ]);
 
-    const statuses = [first.status, second.status].sort();
+    const statuses = [first.status, second.status].sort((a, b) => a - b);
     expect(statuses).toEqual([200, 409]);
 
     const row = await db('registration_requests').where({ id: reg.id }).first();
@@ -238,6 +242,28 @@ describe('staff registration review', () => {
     expect(members).toHaveLength(1);
     const payments = await db('fee_payments').where({ member_id: row.member_id });
     expect(payments).toHaveLength(1);
+  });
+
+  it('approve returns 409 via the atomic conditional-update when the row is already approved', async () => {
+    // Deterministically exercises the `affected === 0` branch of claimPending's conditional
+    // UPDATE ... WHERE status = 'pending', by pre-setting the row to 'approved' out from under
+    // the pre-read check, guaranteeing the conditional update itself affects 0 rows.
+    const t = await tokenFor(app, 'owner');
+    const reg = await makeRegistrationRequest();
+
+    await db('registration_requests').where({ id: reg.id }).update({ status: 'approved' });
+
+    const res = await request(app)
+      .post(`/api/registration-requests/${reg.id}/approve`)
+      .set(auth(t));
+    expect(res.status).toBe(409);
+
+    const row = await db('registration_requests').where({ id: reg.id }).first();
+    expect(row.member_id).toBeNull();
+    const members = await db('members');
+    expect(members).toHaveLength(0);
+    const payments = await db('fee_payments');
+    expect(payments).toHaveLength(0);
   });
 
   it('non-owner staff cannot approve a registration request', async () => {

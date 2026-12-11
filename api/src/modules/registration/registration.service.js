@@ -1,8 +1,10 @@
+import path from 'node:path';
 import { db } from '../../db/connection.js';
 import { AppError } from '../../shared/errors.js';
 import { createMember } from '../members/members.service.js';
 import { collectFee } from '../fees/fees.service.js';
 import { recordAudit } from '../audit/audit.service.js';
+import { UPLOAD_DIR } from './registration.upload.js';
 
 export async function listPublicPackages() {
   const rows = await db('packages').where({ active: true }).select('id', 'name', 'period', 'price', 'gender');
@@ -91,6 +93,12 @@ export async function getRegistrationRequest(id) {
   return toRegistrationRequest(row);
 }
 
+export async function getProofPath(id) {
+  const row = await db('registration_requests').where({ id }).first();
+  if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
+  return path.resolve(UPLOAD_DIR, path.basename(row.proof_image_path));
+}
+
 /**
  * Atomically claims a pending registration request by moving it straight to its final status in
  * one conditional UPDATE, so two concurrent reviews of the same request can't both pass the
@@ -100,6 +108,9 @@ export async function getRegistrationRequest(id) {
  * via a transitional state.
  */
 async function claimPending(id, finalStatus, extraFields) {
+  // Pre-read purely to distinguish a 404 (no such request) from a 409 (already reviewed) up
+  // front; it is not relied on for correctness — the conditional UPDATE below is what actually
+  // closes the race, by only ever affecting a row that is still 'pending' at write time.
   const row = await db('registration_requests').where({ id }).first();
   if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
   if (row.status !== 'pending') throw new AppError(409, 'ALREADY_REVIEWED', 'This request was already reviewed');
@@ -112,10 +123,16 @@ async function claimPending(id, finalStatus, extraFields) {
 
 export async function approveRegistrationRequest(id, actor) {
   // Claim the row (pending -> approved) before doing any work, closing the double-approval race.
-  // Known residual limitation: if createMember/collectFee below throws after this claim succeeds,
-  // the request is left "approved" with no member_id set, requiring manual follow-up — full
-  // atomicity would need createMember/collectFee to accept an external transaction, which is a
-  // separate, out-of-scope refactor (they open their own internal transactions today).
+  // Known residual limitation: claiming sets status='approved' immediately, before createMember
+  // or collectFee run. If createMember throws, no member/payment exist yet — safe-ish, but a
+  // retry will always hit the claim's 409 (the row is already 'approved'), so it still needs
+  // manual reconciliation rather than being auto-retryable. If createMember succeeds but the
+  // later collectFee throws (createMember commits its own transaction independently), there is
+  // now an orphaned members row with no fee_payments row and no member_id recorded back on this
+  // request. Either way the request is stuck in a terminal 'approved' state with no member_id,
+  // and retries always 409 — full atomicity would need createMember/collectFee to accept an
+  // external transaction, which is a separate, out-of-scope refactor (they open their own
+  // internal transactions today).
   const reg = await claimPending(id, 'approved', { reviewed_by: actor.id, reviewed_at: db.fn.now() });
 
   const member = await createMember(
