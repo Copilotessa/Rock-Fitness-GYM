@@ -15,10 +15,16 @@ export default function Register() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api('/public/packages').then((d) => setPackages(d.packages));
-    api('/public/accounts').then((d) => setAccounts(d.accounts));
+    Promise.all([api('/public/packages'), api('/public/accounts')])
+      .then(([pkgs, accts]) => {
+        setPackages(pkgs.packages);
+        setAccounts(accts.accounts);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
   const fitting = packages.filter((p) => !p.gender || p.gender === 'any' || p.gender === form.gender);
@@ -111,34 +117,44 @@ export default function Register() {
         </div>
 
         <h2 className="form-section">Package</h2>
-        <div className="tile-grid">
-          {fitting.map((p) => (
-            <button
-              type="button"
-              key={p.id}
-              className={`tile ${Number(form.packageId) === p.id ? 'tile-selected' : ''}`}
-              onClick={() => setForm((f) => ({ ...f, packageId: String(p.id) }))}
-            >
-              <div className="tile-name">{p.name}</div>
-              <div className="chip">{PERIOD_LABELS[p.period] ?? p.period}</div>
-              <div>{money(p.price)}</div>
-            </button>
-          ))}
-        </div>
+        {loading ? (
+          <p>Loading packages…</p>
+        ) : fitting.length === 0 ? (
+          <p>No packages available right now — please contact the gym.</p>
+        ) : (
+          <div className="tile-grid">
+            {fitting.map((p) => (
+              <button
+                type="button"
+                key={p.id}
+                className={`tile ${Number(form.packageId) === p.id ? 'tile-selected' : ''}`}
+                onClick={() => setForm((f) => ({ ...f, packageId: String(p.id), accountId: '' }))}
+              >
+                <div className="tile-name">{p.name}</div>
+                <div className="chip">{PERIOD_LABELS[p.period] ?? p.period}</div>
+                <div>{money(p.price)}</div>
+              </button>
+            ))}
+          </div>
+        )}
 
         {selectedPackage && (
           <>
             <h2 className="form-section">Pay into this account</h2>
-            <label className="field"><span>Account</span>
-              <select className="input" value={form.accountId} onChange={update('accountId')} required>
-                <option value="">Select an account</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} — {a.provider ?? a.type} {a.accountNumber ?? ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {accounts.length === 0 ? (
+              <p>No payment accounts available — please contact the gym.</p>
+            ) : (
+              <label className="field"><span>Account</span>
+                <select className="input" value={form.accountId} onChange={update('accountId')} required>
+                  <option value="">Select an account</option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} — {a.provider ?? a.type} {a.accountNumber ?? ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <p>Amount to transfer: <strong>{money(selectedPackage.price)}</strong></p>
 
             <h2 className="form-section">Proof of payment</h2>
