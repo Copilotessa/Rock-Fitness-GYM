@@ -69,6 +69,8 @@ describe('public registration endpoints', () => {
       .field('phone', '03007654321')
       .field('packageId', String(pkgId))
       .field('accountId', String(accountId))
+      .field('heightCm', '')
+      .field('weightKg', '')
       .attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
 
     expect(res.status).toBe(201);
