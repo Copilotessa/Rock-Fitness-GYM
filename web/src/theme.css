@@ -241,6 +241,12 @@ select.input { appearance: auto; }
 .stat-strip .stat.s-expired { border-top-color: var(--expired); }
 .stat-strip .stat.s-frozen { border-top-color: var(--frozen); }
 
+.register-page {
+  max-width: 640px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
 .form-card { max-width: 760px; padding: 1.5rem 1.75rem; }
 .form-section { display: flex; align-items: center; gap: 0.6rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--border); margin: 1.75rem 0 1.1rem; }
 .form-section::before { content: ''; width: 0.5rem; height: 1.1rem; background: var(--accent); }
@@ -271,6 +277,15 @@ select.input { appearance: auto; }
   color: inherit;
   text-decoration: none;
 }
+button.tile {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.tile-selected, .tile-selected:hover { border-color: var(--accent); background: var(--surface-2); }
+.tile-selected::before { transform: scaleX(1); }
 .tile::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--accent); transform: scaleX(0.18); transform-origin: left; transition: transform 220ms ease; }
 .tile:hover, .tile:focus-within { transform: translateY(-3px); border-color: #4a4a44; background: var(--surface-2); }
 .tile:hover::before, .tile:focus-within::before { transform: scaleX(1); }
