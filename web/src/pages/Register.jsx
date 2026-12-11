@@ -81,39 +81,31 @@ export default function Register() {
 
         <h2 className="form-section first">Your details</h2>
         <div className="form-grid">
-          <label className="field">
-            Full name
+          <label className="field"><span>Full name</span>
             <input className="input" value={form.name} onChange={update('name')} required />
           </label>
-          <label className="field">
-            Relative&apos;s name
+          <label className="field"><span>Relative&apos;s name</span>
             <input className="input" value={form.relativeName} onChange={update('relativeName')} />
           </label>
-          <label className="field">
-            Gender
+          <label className="field"><span>Gender</span>
             <select className="input" value={form.gender} onChange={pickGender}>
               <option value="male">Male</option>
               <option value="female">Female</option>
             </select>
           </label>
-          <label className="field">
-            Phone
+          <label className="field"><span>Phone</span>
             <input className="input" value={form.phone} onChange={update('phone')} required />
           </label>
-          <label className="field">
-            NIC
+          <label className="field"><span>NIC</span>
             <input className="input" value={form.nic} onChange={update('nic')} />
           </label>
-          <label className="field">
-            Address
+          <label className="field"><span>Address</span>
             <input className="input" value={form.address} onChange={update('address')} />
           </label>
-          <label className="field">
-            Height (cm)
+          <label className="field"><span>Height (cm)</span>
             <input className="input" type="number" value={form.heightCm} onChange={update('heightCm')} />
           </label>
-          <label className="field">
-            Weight (kg)
+          <label className="field"><span>Weight (kg)</span>
             <input className="input" type="number" value={form.weightKg} onChange={update('weightKg')} />
           </label>
         </div>
@@ -137,8 +129,7 @@ export default function Register() {
         {selectedPackage && (
           <>
             <h2 className="form-section">Pay into this account</h2>
-            <label className="field">
-              Account
+            <label className="field"><span>Account</span>
               <select className="input" value={form.accountId} onChange={update('accountId')} required>
                 <option value="">Select an account</option>
                 {accounts.map((a) => (
@@ -151,8 +142,7 @@ export default function Register() {
             <p>Amount to transfer: <strong>{money(selectedPackage.price)}</strong></p>
 
             <h2 className="form-section">Proof of payment</h2>
-            <label className="field">
-              Proof screenshot (JPEG, PNG, or WebP, max 5MB)
+            <label className="field"><span>Proof screenshot (JPEG, PNG, or WebP, max 5MB)</span>
               <input
                 className="input"
                 type="file"
