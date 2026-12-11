@@ -9,7 +9,7 @@ const router = Router();
 
 // Keep a reference to the store so tests can reset it between runs (see resetSubmitLimiter below),
 // the same way loginLimiter.js exposes resetLoginLimiter() for its own in-memory counters.
-let submitLimiterStore = new MemoryStore();
+const submitLimiterStore = new MemoryStore();
 
 const submitLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
