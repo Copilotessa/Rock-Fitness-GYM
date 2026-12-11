@@ -11,6 +11,7 @@ export async function resetDb() {
   await db('expense_heads').del();
   await db('fee_payments').del();
   await db('coupons').del();
+  await db('registration_requests').del();
   await db('accounts').del();
   await db('accounts').insert({ name: 'Cash book', type: 'cash' });
   await db('notes').del();
@@ -102,6 +103,29 @@ export async function makeCoupon(overrides = {}) {
 export async function makeHead(name = 'Rent') {
   const [id] = await db('expense_heads').insert({ name });
   return id;
+}
+
+/** Insert a pending registration request directly (no API). Returns the created row. */
+export async function makeRegistrationRequest(overrides = {}) {
+  const packageId = overrides.package_id ?? (await makePackage());
+  const accountId = overrides.account_id ?? (await makeBankAccount());
+  const [id] = await db('registration_requests').insert({
+    name: 'Reg Request',
+    relative_name: 'Relative Name',
+    gender: 'male',
+    phone: '03001234567',
+    nic: '12345-1234567-1',
+    address: '123 Street',
+    height_cm: 170,
+    weight_kg: 70,
+    amount_due: 1000,
+    proof_image_path: 'registration-proofs/test.jpg',
+    status: 'pending',
+    ...overrides,
+    package_id: packageId,
+    account_id: accountId,
+  });
+  return db('registration_requests').where({ id }).first();
 }
 
 export async function makeAttendance(overrides = {}) {
