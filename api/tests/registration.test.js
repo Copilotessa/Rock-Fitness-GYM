@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import path from 'node:path';
 import fs from 'fs';
@@ -8,6 +8,29 @@ import { resetDb, makePackage, makeBankAccount } from './helpers.js';
 
 const app = createApp();
 const FIXTURE_DIR = path.resolve(__dirname, 'fixtures');
+const UPLOAD_DIR = 'uploads/registration-proofs';
+
+function removeProofFile(row) {
+  fs.unlinkSync(path.resolve(UPLOAD_DIR, path.basename(row.proof_image_path)));
+}
+
+/** Builds a registration-request submission with sensible, overridable defaults. */
+function submitRegistration(overrides = {}, { attach = true } = {}) {
+  const fields = {
+    name: 'Jane Visitor',
+    gender: 'female',
+    phone: '03001234567',
+    ...overrides,
+  };
+  let req = request(app).post('/api/public/registration-requests');
+  for (const [key, value] of Object.entries(fields)) {
+    req = req.field(key, String(value));
+  }
+  if (attach) {
+    req = req.attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
+  }
+  return req;
+}
 
 beforeEach(async () => {
   await resetDb();
@@ -40,14 +63,13 @@ describe('public registration endpoints', () => {
   it('POST /api/public/registration-requests with valid data + image returns 201', async () => {
     const pkgId = await makePackage({ active: true, price: 2500 });
     const accountId = await makeBankAccount({ active: true });
-    const res = await request(app)
-      .post('/api/public/registration-requests')
-      .field('name', 'Jane Visitor')
-      .field('gender', 'female')
-      .field('phone', '03001234567')
-      .field('packageId', String(pkgId))
-      .field('accountId', String(accountId))
-      .attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
+    const res = await submitRegistration({
+      name: 'Jane Visitor',
+      gender: 'female',
+      phone: '03001234567',
+      packageId: pkgId,
+      accountId,
+    });
 
     expect(res.status).toBe(201);
     expect(res.body.id).toBeTypeOf('number');
@@ -56,22 +78,21 @@ describe('public registration endpoints', () => {
     expect(row.status).toBe('pending');
     expect(Number(row.amount_due)).toBe(2500);
 
-    fs.unlinkSync(path.resolve('uploads/registration-proofs', path.basename(row.proof_image_path)));
+    removeProofFile(row);
   });
 
   it('POST /api/public/registration-requests without height/weight stores null, not 0', async () => {
     const pkgId = await makePackage({ active: true, price: 2500 });
     const accountId = await makeBankAccount({ active: true });
-    const res = await request(app)
-      .post('/api/public/registration-requests')
-      .field('name', 'John Visitor')
-      .field('gender', 'male')
-      .field('phone', '03007654321')
-      .field('packageId', String(pkgId))
-      .field('accountId', String(accountId))
-      .field('heightCm', '')
-      .field('weightKg', '')
-      .attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
+    const res = await submitRegistration({
+      name: 'John Visitor',
+      gender: 'male',
+      phone: '03007654321',
+      packageId: pkgId,
+      accountId,
+      heightCm: '',
+      weightKg: '',
+    });
 
     expect(res.status).toBe(201);
 
@@ -79,20 +100,16 @@ describe('public registration endpoints', () => {
     expect(row.height_cm).toBeNull();
     expect(row.weight_kg).toBeNull();
 
-    fs.unlinkSync(path.resolve('uploads/registration-proofs', path.basename(row.proof_image_path)));
+    removeProofFile(row);
   });
 
   it('rejects an unsupported mimetype with 400 and creates no row', async () => {
-    const pkg = await makePackage({ active: true });
-    const account = await makeBankAccount({ active: true });
-    const res = await request(app)
-      .post('/api/public/registration-requests')
-      .field('name', 'Bad File')
-      .field('gender', 'male')
-      .field('phone', '03009999999')
-      .field('packageId', String(pkg))
-      .field('accountId', String(account))
-      .attach('proofImage', Buffer.from('not an image'), { filename: 'proof.txt', contentType: 'text/plain' });
+    const pkgId = await makePackage({ active: true });
+    const accountId = await makeBankAccount({ active: true });
+    const res = await submitRegistration(
+      { name: 'Bad File', gender: 'male', phone: '03009999999', packageId: pkgId, accountId },
+      { attach: false },
+    ).attach('proofImage', Buffer.from('not an image'), { filename: 'proof.txt', contentType: 'text/plain' });
 
     expect(res.status).toBe(400);
     const count = await db('registration_requests').count('* as c').first();
@@ -100,23 +117,16 @@ describe('public registration endpoints', () => {
   });
 
   it('rejects a second pending request from the same phone with 409', async () => {
-    const pkg = await makePackage({ active: true });
-    const account = await makeBankAccount({ active: true });
-    const uploadDir = path.resolve('uploads/registration-proofs');
+    const pkgId = await makePackage({ active: true });
+    const accountId = await makeBankAccount({ active: true });
+    const uploadDir = path.resolve(UPLOAD_DIR);
     const submit = () =>
-      request(app)
-        .post('/api/public/registration-requests')
-        .field('name', 'Dup Phone')
-        .field('gender', 'male')
-        .field('phone', '03008888888')
-        .field('packageId', String(pkg))
-        .field('accountId', String(account))
-        .attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
+      submitRegistration({ name: 'Dup Phone', gender: 'male', phone: '03008888888', packageId: pkgId, accountId });
 
     const first = await submit();
     expect(first.status).toBe(201);
     const row = await db('registration_requests').where({ id: first.body.id }).first();
-    fs.unlinkSync(path.resolve('uploads/registration-proofs', path.basename(row.proof_image_path)));
+    removeProofFile(row);
 
     // multer writes the upload before the service rejects the duplicate, so track new files to remove them.
     const before = new Set(fs.readdirSync(uploadDir));
@@ -128,42 +138,34 @@ describe('public registration endpoints', () => {
   });
 
   it('rate limits after 5 requests from one IP within an hour', async () => {
-    // The submit limiter is module-level and shared by every POST in this file, so load a fresh app
-    // instance (with its own limiter) so earlier submissions in this file don't consume the quota.
-    vi.resetModules();
-    const { createApp: createFreshApp } = await import('../src/app.js');
-    const freshApp = createFreshApp();
+    // resetDb() (via resetSubmitLimiter()) clears the submission limiter before this test runs, so the
+    // shared `app` instance starts with a fresh quota here, matching the limiter's configured max of 5.
+    const pkgId = await makePackage({ active: true });
+    const accountId = await makeBankAccount({ active: true });
 
-    const pkg = await makePackage({ active: true });
-    const account = await makeBankAccount({ active: true });
-    const submit = (phone) =>
-      request(freshApp)
-        .post('/api/public/registration-requests')
-        .field('name', 'Rate Limited')
-        .field('gender', 'male')
-        .field('phone', phone)
-        .field('packageId', String(pkg))
-        .field('accountId', String(account))
-        .attach('proofImage', path.join(FIXTURE_DIR, 'proof.jpg'));
-
+    const ids = [];
     for (let i = 0; i < 5; i += 1) {
-      const res = await submit(`03007${String(i).padStart(6, '0')}`);
+      const res = await submitRegistration({
+        name: 'Rate Limited',
+        gender: 'male',
+        phone: `03007${String(i).padStart(6, '0')}`,
+        packageId: pkgId,
+        accountId,
+      });
       expect(res.status).toBe(201);
+      ids.push(res.body.id);
     }
     // Sent without the file: when the limiter answers 429 mid-upload, the socket is reset before the
     // multipart body is consumed, which surfaces as ECONNRESET instead of the 429 response.
-    const sixth = await request(freshApp)
-      .post('/api/public/registration-requests')
-      .field('name', 'Rate Limited')
-      .field('gender', 'male')
-      .field('phone', '03007999999')
-      .field('packageId', String(pkg))
-      .field('accountId', String(account));
+    const sixth = await submitRegistration(
+      { name: 'Rate Limited', gender: 'male', phone: '03007999999', packageId: pkgId, accountId },
+      { attach: false },
+    );
     expect(sixth.status).toBe(429);
 
-    const rows = await db('registration_requests').where({ name: 'Rate Limited' });
+    const rows = await db('registration_requests').whereIn('id', ids);
     for (const row of rows) {
-      fs.unlinkSync(path.resolve('uploads/registration-proofs', path.basename(row.proof_image_path)));
+      removeProofFile(row);
     }
   });
 });

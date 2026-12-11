@@ -2,9 +2,11 @@ import request from 'supertest';
 import { db } from '../src/db/connection.js';
 import { createUser } from '../src/modules/auth/auth.service.js';
 import { resetLoginLimiter } from '../src/modules/auth/loginLimiter.js';
+import { resetSubmitLimiter } from '../src/modules/registration/registration.public.routes.js';
 
 export async function resetDb() {
   resetLoginLimiter();
+  resetSubmitLimiter();
   await db('attendance').del();
   await db('ledger_entries').del();
   await db('expenses').del();

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { MemoryStore } from 'express-rate-limit';
 import { z } from 'zod';
 import { asyncHandler, AppError } from '../../shared/errors.js';
 import { registrationUpload } from './registration.upload.js';
@@ -7,13 +7,23 @@ import { listPublicPackages, listPublicAccounts, createRegistrationRequest } fro
 
 const router = Router();
 
+// Keep a reference to the store so tests can reset it between runs (see resetSubmitLimiter below),
+// the same way loginLimiter.js exposes resetLoginLimiter() for its own in-memory counters.
+let submitLimiterStore = new MemoryStore();
+
 const submitLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => req.ip,
+  store: submitLimiterStore,
 });
+
+/** Call between tests so each one starts with a fresh submission quota. */
+export function resetSubmitLimiter() {
+  submitLimiterStore.resetAll();
+}
 
 const optionalNumber = () =>
   z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().optional());
