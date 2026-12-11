@@ -66,9 +66,9 @@ router.post(
     });
   },
   asyncHandler(async (req, res) => {
-    if (!req.file) throw new AppError(400, 'MISSING_FILE', 'Proof image is required');
     const input = submitSchema.parse(req.body);
-    const id = await createRegistrationRequest(input, `registration-proofs/${req.file.filename}`);
+    const proofImagePath = req.file ? `registration-proofs/${req.file.filename}` : null;
+    const id = await createRegistrationRequest(input, proofImagePath);
     res.status(201).json({ id });
   }),
 );

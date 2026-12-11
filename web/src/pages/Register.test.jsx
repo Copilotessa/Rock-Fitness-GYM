@@ -15,7 +15,12 @@ beforeEach(() => {
       return Promise.resolve({ packages: [{ id: 1, name: 'Gold', period: 'monthly', price: 2500 }] });
     }
     if (path === '/public/accounts') {
-      return Promise.resolve({ accounts: [{ id: 1, name: 'Main JazzCash', type: 'jazzcash', provider: 'JazzCash', accountNumber: '0300-1234567', active: true }] });
+      return Promise.resolve({
+        accounts: [
+          { id: 1, name: 'Main JazzCash', type: 'jazzcash', provider: 'JazzCash', accountNumber: '0300-1234567', active: true },
+          { id: 2, name: 'Cash book', type: 'cash', provider: null, accountNumber: null, active: true },
+        ],
+      });
     }
     return Promise.reject(new Error(`unexpected path ${path}`));
   });
@@ -41,6 +46,26 @@ describe('Register page', () => {
 
     const file = new File(['x'], 'proof.jpg', { type: 'image/jpeg' });
     await userEvent.upload(screen.getByLabelText(/proof/i), file);
+
+    await userEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => expect(h.apiForm).toHaveBeenCalledWith('/public/registration-requests', expect.any(FormData)));
+    expect(await screen.findByText(/we'll call you/i)).toBeTruthy();
+  });
+
+  it('does not require a proof screenshot when paying with a cash account', async () => {
+    h.apiForm.mockResolvedValue({ id: 43 });
+    render(<MemoryRouter><Register /></MemoryRouter>);
+
+    await screen.findByText('Gold');
+    await userEvent.type(screen.getByLabelText(/full name/i), 'Cash Payer');
+    await userEvent.type(screen.getByLabelText(/phone/i), '03009999999');
+    await userEvent.click(screen.getByText('Gold'));
+
+    await waitFor(() => expect(screen.getByLabelText(/account/i)).toBeTruthy());
+    await userEvent.selectOptions(screen.getByLabelText(/account/i), '2');
+
+    expect(screen.queryByLabelText(/proof screenshot/i)).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: /submit/i }));
 

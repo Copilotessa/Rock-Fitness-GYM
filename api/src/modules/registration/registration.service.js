@@ -34,6 +34,9 @@ export async function createRegistrationRequest(input, proofImagePath) {
   if (!pkg) throw new AppError(400, 'INVALID_PACKAGE', 'Package not found or inactive');
   const account = await db('accounts').where({ id: input.accountId, active: true }).first();
   if (!account) throw new AppError(400, 'INVALID_ACCOUNT', 'Account not found or inactive');
+  if (account.type !== 'cash' && !proofImagePath) {
+    throw new AppError(400, 'MISSING_FILE', 'Proof image is required');
+  }
 
   const [id] = await db('registration_requests').insert({
     name: input.name,
@@ -47,7 +50,7 @@ export async function createRegistrationRequest(input, proofImagePath) {
     package_id: pkg.id,
     account_id: account.id,
     amount_due: pkg.price,
-    proof_image_path: proofImagePath,
+    proof_image_path: proofImagePath ?? null,
     status: 'pending',
   });
   return id;
@@ -67,6 +70,7 @@ function toRegistrationRequest(row) {
     packageId: row.package_id,
     accountId: row.account_id,
     amountDue: Number(row.amount_due),
+    hasProof: !!row.proof_image_path,
     status: row.status,
     rejectionReason: row.rejection_reason,
     memberId: row.member_id,
@@ -96,6 +100,7 @@ export async function getRegistrationRequest(id) {
 export async function getProofPath(id) {
   const row = await db('registration_requests').where({ id }).first();
   if (!row) throw new AppError(404, 'NOT_FOUND', 'Registration request not found');
+  if (!row.proof_image_path) throw new AppError(404, 'NO_PROOF', 'This request has no proof image (cash payment)');
   return path.resolve(UPLOAD_DIR, path.basename(row.proof_image_path));
 }
 

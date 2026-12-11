@@ -97,7 +97,9 @@ export default function RegistrationRequests() {
               </div>
               <div>{r.phone}</div>
               <div><strong>{r.packageName}</strong> — paid into {r.accountName}</div>
-              {proofUrls[r.id] ? (
+              {!r.hasProof ? (
+                <p className="chip">Cash payment — no proof</p>
+              ) : proofUrls[r.id] ? (
                 <img src={proofUrls[r.id]} alt="Payment proof" style={{ maxWidth: '100%' }} />
               ) : (
                 <button type="button" className="btn-ghost btn-sm" onClick={() => viewProof(r.id)}>

@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'fs';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/connection.js';
-import { resetDb, makePackage, makeBankAccount, makeRegistrationRequest, tokenFor } from './helpers.js';
+import { resetDb, makePackage, makeBankAccount, makeRegistrationRequest, tokenFor, cashAccountId } from './helpers.js';
 
 const app = createApp();
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
@@ -102,6 +102,32 @@ describe('public registration endpoints', () => {
     expect(row.weight_kg).toBeNull();
 
     removeProofFile(row);
+  });
+
+  it('POST /api/public/registration-requests with a cash account succeeds without a proof image', async () => {
+    const pkgId = await makePackage({ active: true, price: 1500 });
+    const accountId = await cashAccountId();
+    const res = await submitRegistration(
+      { name: 'Cash Payer', gender: 'male', phone: '03006666666', packageId: pkgId, accountId },
+      { attach: false },
+    );
+
+    expect(res.status).toBe(201);
+    const row = await db('registration_requests').where({ id: res.body.id }).first();
+    expect(row.proof_image_path).toBeNull();
+  });
+
+  it('rejects a non-cash account submission with 400 when no proof image is attached', async () => {
+    const pkgId = await makePackage({ active: true });
+    const accountId = await makeBankAccount({ active: true });
+    const res = await submitRegistration(
+      { name: 'No Proof', gender: 'male', phone: '03005555555', packageId: pkgId, accountId },
+      { attach: false },
+    );
+
+    expect(res.status).toBe(400);
+    const count = await db('registration_requests').count('* as c').first();
+    expect(Number(count.c)).toBe(0);
   });
 
   it('rejects an unsupported mimetype with 400 and creates no row', async () => {

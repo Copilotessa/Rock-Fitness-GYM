@@ -16,7 +16,7 @@ beforeEach(() => {
     if (path === '/registration-requests?status=pending') {
       return Promise.resolve({
         requests: [
-          { id: 7, name: 'Jane Visitor', phone: '03001234567', packageName: 'Gold', accountName: 'Main JazzCash', amountDue: 2500, status: 'pending' },
+          { id: 7, name: 'Jane Visitor', phone: '03001234567', packageName: 'Gold', accountName: 'Main JazzCash', amountDue: 2500, status: 'pending', hasProof: true },
         ],
       });
     }
@@ -30,6 +30,25 @@ describe('RegistrationRequests page', () => {
     render(<MemoryRouter><RegistrationRequests /></MemoryRouter>);
     expect(await screen.findByText('Jane Visitor')).toBeTruthy();
     expect(screen.getByText('Gold')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /view proof/i })).toBeTruthy();
+  });
+
+  it('shows a cash-payment note instead of a proof button when there is no proof image', async () => {
+    h.api.mockImplementation((path, opts) => {
+      if (path === '/registration-requests?status=pending') {
+        return Promise.resolve({
+          requests: [
+            { id: 8, name: 'Cash Payer', phone: '03009999999', packageName: 'Gold', accountName: 'Cash book', amountDue: 2500, status: 'pending', hasProof: false },
+          ],
+        });
+      }
+      if (opts?.method === 'POST') return Promise.resolve({});
+      return Promise.reject(new Error(`unexpected call ${path}`));
+    });
+    render(<MemoryRouter><RegistrationRequests /></MemoryRouter>);
+    expect(await screen.findByText('Cash Payer')).toBeTruthy();
+    expect(screen.getByText(/cash payment — no proof/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /view proof/i })).toBeNull();
   });
 
   it('approves a request', async () => {

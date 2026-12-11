@@ -29,6 +29,8 @@ export default function Register() {
 
   const fitting = packages.filter((p) => !p.gender || p.gender === 'any' || p.gender === form.gender);
   const selectedPackage = packages.find((p) => p.id === Number(form.packageId));
+  const selectedAccount = accounts.find((a) => a.id === Number(form.accountId));
+  const isCash = selectedAccount?.type === 'cash';
 
   function update(key) {
     return (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -41,7 +43,7 @@ export default function Register() {
   async function submit(e) {
     e.preventDefault();
     setError('');
-    if (!file) {
+    if (!isCash && !file) {
       setError('Please attach a screenshot of your payment.');
       return;
     }
@@ -58,7 +60,7 @@ export default function Register() {
       if (form.weightKg) body.append('weightKg', form.weightKg);
       body.append('packageId', form.packageId);
       body.append('accountId', form.accountId);
-      body.append('proofImage', file);
+      if (file) body.append('proofImage', file);
       await apiForm('/public/registration-requests', body);
       setDone(true);
     } catch (err) {
@@ -155,17 +157,23 @@ export default function Register() {
                 </select>
               </label>
             )}
-            <p>Amount to transfer: <strong>{money(selectedPackage.price)}</strong></p>
+            <p>Amount to {isCash ? 'pay' : 'transfer'}: <strong>{money(selectedPackage.price)}</strong></p>
 
-            <h2 className="form-section">Proof of payment</h2>
-            <label className="field"><span>Proof screenshot (JPEG, PNG, or WebP, max 5MB)</span>
-              <input
-                className="input"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            {isCash ? (
+              <p>Pay the amount in cash at the gym — no screenshot needed.</p>
+            ) : (
+              <>
+                <h2 className="form-section">Proof of payment</h2>
+                <label className="field"><span>Proof screenshot (JPEG, PNG, or WebP, max 5MB)</span>
+                  <input
+                    className="input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </>
+            )}
           </>
         )}
 
