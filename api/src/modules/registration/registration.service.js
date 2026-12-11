@@ -9,14 +9,13 @@ export async function listPublicPackages() {
 export async function listPublicAccounts() {
   const rows = await db('accounts')
     .where({ active: true })
-    .select('id', 'name', 'type', 'provider', 'account_number', 'active');
+    .select('id', 'name', 'type', 'provider', 'account_number');
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     type: r.type,
     provider: r.provider,
     accountNumber: r.account_number,
-    active: Boolean(r.active),
   }));
 }
 

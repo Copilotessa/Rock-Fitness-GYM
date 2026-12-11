@@ -15,6 +15,9 @@ const submitLimiter = rateLimit({
   keyGenerator: (req) => req.ip,
 });
 
+const optionalNumber = () =>
+  z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().optional());
+
 const submitSchema = z.object({
   name: z.string().min(1).max(100),
   relativeName: z.string().max(100).optional(),
@@ -22,8 +25,8 @@ const submitSchema = z.object({
   phone: z.string().min(1).max(30),
   nic: z.string().max(20).optional(),
   address: z.string().max(255).optional(),
-  heightCm: z.coerce.number().optional(),
-  weightKg: z.coerce.number().optional(),
+  heightCm: optionalNumber(),
+  weightKg: optionalNumber(),
   packageId: z.coerce.number().int().positive(),
   accountId: z.coerce.number().int().positive(),
 });
@@ -43,6 +46,10 @@ router.post(
     registrationUpload.single('proofImage')(req, res, (err) => {
       if (err?.code === 'LIMIT_FILE_SIZE') {
         next(new AppError(400, 'FILE_TOO_LARGE', 'Proof image must be 5MB or smaller'));
+        return;
+      }
+      if (err?.code === 'LIMIT_UNEXPECTED_FILE') {
+        next(new AppError(400, 'UNEXPECTED_FIELD', 'Proof image must be uploaded as the "proofImage" field'));
         return;
       }
       next(err);
