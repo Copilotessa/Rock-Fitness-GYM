@@ -70,4 +70,62 @@ describe('device command routes', () => {
     expect(res.status).toBe(200);
     expect(res.body.command.status).toBe('pending');
   });
+
+  it('GET /:id returns 404 for an unknown command id', async () => {
+    const token = await tokenFor(app, 'owner');
+    const res = await request(app).get('/api/device-commands/999999').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(404);
+  });
+
+  it('GET /:id returns 400 for a non-numeric id', async () => {
+    const token = await tokenFor(app, 'owner');
+    const res = await request(app).get('/api/device-commands/not-a-number').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(400);
+  });
+
+  it('POST /:id/result records a failed status with errorMessage', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const [commandId] = await db('device_commands').insert({ type: 'enroll', member_id: memberId, device_user_id: '1', status: 'pending' });
+    const res = await request(app).post(`/api/device-commands/${commandId}/result`)
+      .set('x-bridge-api-key', 'bridge-key')
+      .send({ status: 'failed', errorMessage: 'finger not readable' });
+    expect(res.status).toBe(200);
+    const row = await db('device_commands').where({ id: commandId }).first();
+    expect(row.status).toBe('failed');
+    expect(row.error_message).toBe('finger not readable');
+  });
+
+  it('POST /:id/result returns 404 for an unknown command id', async () => {
+    await markBridgeFresh();
+    const res = await request(app).post('/api/device-commands/999999/result')
+      .set('x-bridge-api-key', 'bridge-key')
+      .send({ status: 'done' });
+    expect(res.status).toBe(404);
+  });
+
+  it('POST /:id/result returns 409 when the bridge retries an already-applied result', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const [commandId] = await db('device_commands').insert({ type: 'enroll', member_id: memberId, device_user_id: '1', status: 'pending' });
+    const first = await request(app).post(`/api/device-commands/${commandId}/result`)
+      .set('x-bridge-api-key', 'bridge-key')
+      .send({ status: 'done' });
+    expect(first.status).toBe(200);
+    const retry = await request(app).post(`/api/device-commands/${commandId}/result`)
+      .set('x-bridge-api-key', 'bridge-key')
+      .send({ status: 'done' });
+    expect(retry.status).toBe(409);
+    expect(retry.body.error.code).toBe('ALREADY_APPLIED');
+  });
+
+  it('POST /:id/result rejects an invalid status with a validation error', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const [commandId] = await db('device_commands').insert({ type: 'enroll', member_id: memberId, device_user_id: '1', status: 'pending' });
+    const res = await request(app).post(`/api/device-commands/${commandId}/result`)
+      .set('x-bridge-api-key', 'bridge-key')
+      .send({ status: 'bogus' });
+    expect(res.status).toBe(400);
+  });
 });
