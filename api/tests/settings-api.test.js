@@ -81,4 +81,18 @@ describe('settings api', () => {
     const res = await request(app).patch('/api/settings').set('Authorization', `Bearer ${t}`).send(body);
     expect(res.status).toBe(400);
   });
+
+  it('hides bridgeApiKey from staff but shows it to the owner', async () => {
+    const ownerToken = await tokenFor(app, 'owner');
+    await request(app).patch('/api/settings')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ bridgeApiKey: 'secret-token-123' });
+
+    const asOwner = await request(app).get('/api/settings').set('Authorization', `Bearer ${ownerToken}`);
+    expect(asOwner.body.settings.bridgeApiKey).toBe('secret-token-123');
+
+    const staffToken = await tokenFor(app, 'staff');
+    const asStaff = await request(app).get('/api/settings').set('Authorization', `Bearer ${staffToken}`);
+    expect(asStaff.body.settings.bridgeApiKey).toBeUndefined();
+  });
 });

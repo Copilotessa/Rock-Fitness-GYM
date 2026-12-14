@@ -1,4 +1,4 @@
-const HIDDEN_FOR_STAFF = new Set(['commission', 'trainerCommissionPct']);
+const HIDDEN_FOR_STAFF = new Set(['commission', 'trainerCommissionPct', 'bridgeApiKey']);
 
 function strip(value) {
   if (Array.isArray(value)) return value.map(strip);
