@@ -56,6 +56,19 @@ describe('queueEnrollCommand', () => {
     await markBridgeFresh();
     await expect(queueEnrollCommand(999999)).rejects.toMatchObject({ status: 404 });
   });
+
+  it('never assigns the same device user id to two members enrolled concurrently', async () => {
+    await markBridgeFresh();
+    const memberIdA = await makeMember();
+    const memberIdB = await makeMember();
+
+    const [resultA, resultB] = await Promise.all([
+      queueEnrollCommand(memberIdA),
+      queueEnrollCommand(memberIdB),
+    ]);
+
+    expect(resultA.deviceUserId).not.toBe(resultB.deviceUserId);
+  });
 });
 
 describe('getPendingCommands / getCommandById', () => {
