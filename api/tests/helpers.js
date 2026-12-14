@@ -7,6 +7,7 @@ import { resetSubmitLimiter } from '../src/modules/registration/registration.pub
 export async function resetDb() {
   resetLoginLimiter();
   resetSubmitLimiter();
+  await db('device_commands').del();
   await db('attendance').del();
   await db('ledger_entries').del();
   await db('expenses').del();
