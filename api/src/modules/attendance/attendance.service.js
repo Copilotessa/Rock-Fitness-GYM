@@ -1,20 +1,10 @@
 import { db } from '../../db/connection.js';
-import { AppError } from '../../shared/errors.js';
-import * as deviceClient from './device.client.js';
 
-export async function syncAttendance({ host, port }) {
-  let records;
-  try {
-    records = await deviceClient.fetchAttendances(host, port);
-  } catch (err) {
-    console.error('attendance poll failed:', err.message);
-    return;
-  }
-
+export async function syncAttendance(records) {
   for (const record of records) {
     const deviceUserId = Number(record.deviceUserId);
     if (Number.isNaN(deviceUserId)) {
-      console.error('attendance poll: skipping record with invalid deviceUserId:', record.deviceUserId);
+      console.error('attendance sync: skipping record with invalid deviceUserId:', record.deviceUserId);
       continue;
     }
 
@@ -36,46 +26,6 @@ export async function syncAttendance({ host, port }) {
 
     await db('attendance').insert(row);
   }
-}
-
-export async function nextDeviceUid({ host, port }) {
-  const users = await deviceClient.fetchUsers(host, port);
-  const used = new Set(users.map((u) => Number(u.uid)));
-  let uid = 1;
-  while (used.has(uid)) uid += 1;
-  return uid;
-}
-
-export async function enrollFingerprint(memberId, { host, port }) {
-  if (!host) throw new AppError(400, 'DEVICE_NOT_CONFIGURED', 'Fingerprint device not configured');
-
-  const member = await db('members').where({ id: memberId }).first();
-  if (!member) throw new AppError(404, 'NOT_FOUND', 'Member not found');
-
-  const uid = member.device_user_id ? Number(member.device_user_id) : await nextDeviceUid({ host, port });
-  const userId = String(uid);
-
-  await deviceClient.writeUser(host, port, { uid, name: member.name, userId });
-
-  if (!member.device_user_id) {
-    await db('members').where({ id: memberId }).update({ device_user_id: userId });
-  }
-
-  await deviceClient.startEnroll(host, port, uid);
-
-  return { deviceUserId: userId };
-}
-
-export async function checkFingerprintEnrolled(memberId, { host, port }) {
-  if (!host) throw new AppError(400, 'DEVICE_NOT_CONFIGURED', 'Fingerprint device not configured');
-
-  const member = await db('members').where({ id: memberId }).first();
-  if (!member) throw new AppError(404, 'NOT_FOUND', 'Member not found');
-
-  if (!member.device_user_id) return { enrolled: false };
-
-  const enrolled = await deviceClient.getUserTemplateExists(host, port, Number(member.device_user_id));
-  return { enrolled };
 }
 
 export async function todaysCheckins() {
