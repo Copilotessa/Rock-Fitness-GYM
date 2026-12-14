@@ -105,4 +105,31 @@ describe('applyCommandResult', () => {
     const member = await db('members').where({ id: memberId }).first();
     expect(member.device_user_id).toBeNull();
   });
+
+  it('rejects an invalid status value', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const { commandId } = await queueEnrollCommand(memberId);
+
+    await expect(applyCommandResult(commandId, { status: 'bogus' })).rejects.toMatchObject({ code: 'INVALID_STATUS' });
+
+    const command = await db('device_commands').where({ id: commandId }).first();
+    expect(command.status).toBe('pending');
+  });
+
+  it('rejects a second apply for the same command instead of re-applying it', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const { commandId, deviceUserId } = await queueEnrollCommand(memberId);
+
+    await applyCommandResult(commandId, { status: 'done' });
+    await expect(applyCommandResult(commandId, { status: 'failed', errorMessage: 'retry' }))
+      .rejects.toMatchObject({ code: 'ALREADY_APPLIED' });
+
+    const command = await db('device_commands').where({ id: commandId }).first();
+    expect(command.status).toBe('done');
+    expect(command.error_message).toBeNull();
+    const member = await db('members').where({ id: memberId }).first();
+    expect(member.device_user_id).toBe(deviceUserId);
+  });
 });

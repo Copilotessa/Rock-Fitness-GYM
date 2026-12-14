@@ -46,15 +46,30 @@ export async function getCommandById(id) {
   return command;
 }
 
+/**
+ * Applies a bridge-reported command result. Uses a conditional UPDATE (status: 'pending' ->
+ * final) so a retried/duplicate report for the same command can't double-apply: only the first
+ * call actually transitions the row, and a second call gets a 409 instead of silently re-running
+ * the member update. See registration.service.js's claimPending for the same pattern.
+ */
 export async function applyCommandResult(id, { status, errorMessage = null }) {
-  const command = await db('device_commands').where({ id }).first();
-  if (!command) throw new AppError(404, 'NOT_FOUND', 'Command not found');
-  await db('device_commands').where({ id }).update({
-    status,
-    error_message: errorMessage,
-    completed_at: new Date(),
-  });
-  if (status === 'done' && command.member_id) {
-    await db('members').where({ id: command.member_id }).update({ device_user_id: command.device_user_id });
+  if (status !== 'done' && status !== 'failed') {
+    throw new AppError(400, 'INVALID_STATUS', 'status must be "done" or "failed"');
   }
+  await db.transaction(async (trx) => {
+    const affected = await trx('device_commands')
+      .where({ id, status: 'pending' })
+      .update({ status, error_message: errorMessage, completed_at: new Date() });
+    if (affected === 0) {
+      const row = await trx('device_commands').where({ id }).first();
+      if (!row) throw new AppError(404, 'NOT_FOUND', 'Command not found');
+      throw new AppError(409, 'ALREADY_APPLIED', 'This command result was already applied');
+    }
+    if (status === 'done') {
+      const command = await trx('device_commands').where({ id }).first();
+      if (command.member_id) {
+        await trx('members').where({ id: command.member_id }).update({ device_user_id: command.device_user_id });
+      }
+    }
+  });
 }
