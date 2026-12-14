@@ -6,9 +6,9 @@ export const DEFAULTS = {
   graceDays: 3,
   trialDays: 3,
   freezeDaysPerYear: 30,
-  lateFeeFlat: 0,
-  lateFeePerDay: 0,
-  staffDiscountPct: 10,
+  lateFeeFlat: 0, // charged once the grace period is over
+  lateFeePerDay: 0, // added for each day over the grace period
+  staffDiscountPct: 10, // largest manual discount staff may give, as a percent of the fee
   gymName: 'Rock Fitness',
   gymAddress: '',
   gymPhone: '',
@@ -58,6 +58,7 @@ export async function updateSettings(patch, actorId) {
   const before = await getSettings();
   await db.transaction(async (trx) => {
     for (const [name, value] of Object.entries(patch)) await setSetting(name, value, trx);
+    // The logo is left out of the audit row so the table does not fill with base64.
     const { gymLogo: _b, ...beforeLite } = before;
     const { gymLogo: _a, ...patchLite } = patch;
     await recordAudit({ actorId, entity: 'settings', entityId: 'gym', action: 'update', before: beforeLite, after: patchLite }, trx);
