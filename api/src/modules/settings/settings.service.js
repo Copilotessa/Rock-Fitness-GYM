@@ -6,16 +6,16 @@ export const DEFAULTS = {
   graceDays: 3,
   trialDays: 3,
   freezeDaysPerYear: 30,
-  lateFeeFlat: 0, // charged once the grace period is over
-  lateFeePerDay: 0, // added for each day over the grace period
-  staffDiscountPct: 10, // largest manual discount staff may give, as a percent of the fee
+  lateFeeFlat: 0,
+  lateFeePerDay: 0,
+  staffDiscountPct: 10,
   gymName: 'Rock Fitness',
   gymAddress: '',
   gymPhone: '',
   receiptFooter: 'Thank you for training with us.',
   gymLogo: '',
-  k50Host: '',
-  k50Port: 4370,
+  bridgeApiKey: '',
+  lastBridgeSeenAt: null,
 };
 
 const logo = z.string().max(150_000).refine(
@@ -37,8 +37,7 @@ export const settingsPatchSchema = z.object({
   gymPhone: z.string().trim().max(40),
   receiptFooter: z.string().trim().max(200),
   gymLogo: logo,
-  k50Host: z.string().trim().max(100),
-  k50Port: z.number().int().min(1).max(65535),
+  bridgeApiKey: z.string().trim().max(100),
 }).partial().strict().refine((o) => Object.keys(o).length > 0, 'Nothing to change');
 
 export async function getSettings(trx = db) {
@@ -59,7 +58,6 @@ export async function updateSettings(patch, actorId) {
   const before = await getSettings();
   await db.transaction(async (trx) => {
     for (const [name, value] of Object.entries(patch)) await setSetting(name, value, trx);
-    // The logo is left out of the audit row so the table does not fill with base64.
     const { gymLogo: _b, ...beforeLite } = before;
     const { gymLogo: _a, ...patchLite } = patch;
     await recordAudit({ actorId, entity: 'settings', entityId: 'gym', action: 'update', before: beforeLite, after: patchLite }, trx);
