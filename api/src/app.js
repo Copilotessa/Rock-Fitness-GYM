@@ -24,7 +24,8 @@ export function createApp() {
   // Requests arrive via Vercel's edge then Render's own load balancer (2 hops)
   // before reaching this process; trusting them lets req.ip resolve to the
   // real client IP instead of collapsing every request onto one proxy IP.
-  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 2));
+  const parsedHops = Number.parseInt(process.env.TRUST_PROXY_HOPS, 10);
+  app.set('trust proxy', Number.isInteger(parsedHops) && parsedHops >= 0 ? parsedHops : 2);
   // CORS_ORIGIN: comma-separated allowed origins; unset allows any (dev only).
   const corsOrigins = process.env.CORS_ORIGIN?.split(',').map((s) => s.trim()).filter(Boolean);
   app.use(cors(corsOrigins?.length ? { origin: corsOrigins } : undefined));
