@@ -85,16 +85,16 @@ describe('todaysCheckins / unmatchedCheckinsToday / listMemberAttendance', () =>
     await db('attendance').insert({
       member_id: memberId, device_user_id: 7, checked_in_at: new Date(), member_status_at_checkin: 'active',
     });
-    const rows = await todaysCheckins();
-    expect(rows.length).toBeGreaterThan(0);
+    const result = await todaysCheckins();
+    expect(Number(result.count)).toBeGreaterThan(0);
   });
 
-  it('unmatchedCheckinsToday returns only rows with no member match', async () => {
+  it('unmatchedCheckinsToday counts only rows with no member match', async () => {
     await db('attendance').insert({
       member_id: null, device_user_id: 999, checked_in_at: new Date(), member_status_at_checkin: 'unknown',
     });
-    const rows = await unmatchedCheckinsToday();
-    expect(rows.every((r) => r.member_id === null)).toBe(true);
+    const result = await unmatchedCheckinsToday();
+    expect(Number(result.count)).toBe(1);
   });
 
   it('listMemberAttendance returns rows for the given member only', async () => {

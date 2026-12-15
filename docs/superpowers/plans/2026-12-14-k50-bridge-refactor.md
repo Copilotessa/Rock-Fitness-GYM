@@ -1362,6 +1362,8 @@ describe('bridge config', () => {
     expect(config.bridgeApiKey).toBe('secret');
     expect(config.attendancePollMs).toBe(20_000);
     expect(config.commandPollMs).toBe(7_000);
+    expect(config.enrollScanTimeoutMs).toBe(60_000);
+    expect(config.enrollScanPollMs).toBe(2_000);
   });
 });
 ```
@@ -1389,6 +1391,11 @@ export const config = {
   bridgeApiKey: process.env.BRIDGE_API_KEY,
   attendancePollMs: 20_000,
   commandPollMs: 7_000,
+  // How long the bridge waits, after remotely starting the on-device capture
+  // UI, for the member to finish scanning before it reports the enroll
+  // command as failed. Polled locally against the device at enrollScanPollMs.
+  enrollScanTimeoutMs: 60_000,
+  enrollScanPollMs: 2_000,
 };
 ```
 
@@ -1408,17 +1415,19 @@ git commit -m "feat: scaffold bridge package with env-based config"
 
 ### Task 14: `bridge/src/zkDevice.js` — move device-talking code from the old `device.client.js`
 
+**Design note (supersedes the original "no remote trigger" decision):** the bridge DOES remotely trigger the on-device capture UI via `CMD_STARTENROLL`, and waits locally for the scan to complete via the fingerprint-template read used by `getUserTemplateExists`. Staff click "Enroll" in the app; the member scans at the device when it prompts — nobody touches the device's own menus.
+
 **Files:**
 - Create: `bridge/src/zkDevice.js`
 - Test: `bridge/tests/zkDevice.test.js`
 
-- [ ] **Step 1: Recall the exact old `device.client.js` content for `fetchUsers`, `fetchAttendances`, `writeUser`, `withDevice`, and `buildUserRecord`**
+- [ ] **Step 1: Recall the exact old `device.client.js` content for `fetchUsers`, `fetchAttendances`, `writeUser`, `startEnroll`, `getUserTemplateExists`, `withDevice`, and their buffer-building helpers**
 
 That file was deleted in Task 12 but git history still has it — run:
 
 Run: `git show HEAD~1:api/src/modules/attendance/device.client.js`
 
-(adjust `HEAD~1` to whichever commit is the one just before Task 12's delete commit if other commits landed in between) and copy out exactly the `withDevice`, `fetchUsers`, `fetchAttendances`, `writeUser`, and `buildUserRecord` functions verbatim — do not reconstruct them from memory, since the 72-byte buffer offsets in `buildUserRecord` must match exactly. Do not copy `startEnroll`, `getUserTemplateExists`, or their supporting helpers/constants (`CMD_STARTENROLL`, `CMD_DEL_FPTMP`, `CMD_DB_RRQ`, `FCT_FINGERTMP`, `FINGER_INDEX`, `CMD_ACK_OK`) — those are dropped entirely per the corrected design.
+(adjust `HEAD~1` to whichever commit is the one just before Task 12's delete commit if other commits landed in between) and copy out exactly `withDevice`, `buildUserRecord`, `fetchUsers`, `fetchAttendances`, `writeUser`, `startEnroll`, `getUserTemplateExists`, `buildStartEnrollPayload`, `buildDeleteTemplatePayload`, `buildFingerprintTemplateRequest`, `parseFingerprintTemplates`, and the constants `CMD_USER_WRQ`, `CMD_STARTENROLL`, `CMD_DEL_FPTMP`, `CMD_DB_RRQ`, `FCT_FINGERTMP`, `CMD_ACK_OK`, `FINGER_INDEX` — verbatim, do not reconstruct from memory, since the byte offsets in the buffer-building helpers must match exactly.
 
 - [ ] **Step 2: Write the failing test**
 
@@ -1475,9 +1484,36 @@ describe('writeUser', () => {
     expect(mockZk.executeCmd).toHaveBeenCalled();
   });
 });
+
+describe('startEnroll', () => {
+  it('puts the device into capture mode for the given uid', async () => {
+    mockZk.executeCmd.mockResolvedValue(Buffer.from([0, 0, 0, 0]));
+    await startEnroll('192.168.1.201', 4370, 5);
+    expect(mockZk.executeCmd).toHaveBeenCalled();
+  });
+
+  it('rejects when the device does not ack', async () => {
+    mockZk.executeCmd.mockResolvedValue(Buffer.from([1, 0, 0, 0]));
+    await expect(startEnroll('192.168.1.201', 4370, 5)).rejects.toThrow();
+  });
+});
+
+describe('getUserTemplateExists', () => {
+  it('returns true when a valid template exists for the uid', async () => {
+    mockZk.zklibTcp = { freeData: vi.fn(), readWithBuffer: vi.fn() };
+    const body = Buffer.alloc(10);
+    body.writeUInt16LE(6, 4);
+    body.writeUInt16LE(5, 6);
+    body.writeUInt8(0, 8);
+    body.writeUInt8(1, 9);
+    mockZk.zklibTcp.readWithBuffer.mockResolvedValue({ data: body });
+    const exists = await getUserTemplateExists('192.168.1.201', 4370, 5);
+    expect(exists).toBe(true);
+  });
+});
 ```
 
-If the real functions you copied in Step 1 call a different `node-zklib` method name than guessed above (e.g. `getUser` singular, or a different write method than `executeCmd`), adjust the mock and assertions to match what you actually copied — the point of Step 1 was to pin down the real call shape first.
+If the real functions you copied in Step 1 call a different `node-zklib` method name than guessed above (e.g. `getUser` singular, or a different write method than `executeCmd`), adjust the mock and assertions to match what you actually copied — the point of Step 1 was to pin down the real call shape first. Add `startEnroll` and `getUserTemplateExists` to the import line alongside `fetchUsers`, `fetchAttendances`, `writeUser`.
 
 - [ ] **Step 3: Run it to verify it fails**
 
@@ -1486,7 +1522,7 @@ Expected: FAIL — `bridge/src/zkDevice.js` doesn't exist yet.
 
 - [ ] **Step 4: Create `bridge/src/zkDevice.js`**
 
-Paste the exact `withDevice`, `buildUserRecord`, `fetchUsers`, `fetchAttendances`, and `writeUser` functions you copied in Step 1, with their original `import ZKLib from 'node-zklib';` import line unchanged, and export the same three public functions (`fetchUsers`, `fetchAttendances`, `writeUser`) plus `withDevice` if any later bridge file needs to call the device directly outside those three helpers (the command loop does, in Task 16, to run its own collision check via `fetchUsers` — no new export needed beyond what's already public).
+Paste the exact `withDevice`, `buildUserRecord`, `buildStartEnrollPayload`, `buildDeleteTemplatePayload`, `buildFingerprintTemplateRequest`, `parseFingerprintTemplates`, `fetchUsers`, `fetchAttendances`, `writeUser`, `startEnroll`, and `getUserTemplateExists` functions you copied in Step 1 (plus their constants), with their original `import ZKLib from 'node-zklib';` import line unchanged, and export `fetchUsers`, `fetchAttendances`, `writeUser`, `startEnroll`, and `getUserTemplateExists`.
 
 - [ ] **Step 5: Run the tests again**
 
@@ -1673,12 +1709,19 @@ Create `bridge/tests/commandLoop.test.js`:
 ```js
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const zkDevice = { fetchUsers: vi.fn(), writeUser: vi.fn() };
+const zkDevice = {
+  fetchUsers: vi.fn(),
+  writeUser: vi.fn(),
+  startEnroll: vi.fn(),
+  getUserTemplateExists: vi.fn(),
+};
 const cloudClient = { getPendingCommands: vi.fn(), postCommandResult: vi.fn() };
 
 vi.mock('../src/zkDevice.js', () => zkDevice);
 vi.mock('../src/cloudClient.js', () => cloudClient);
-vi.mock('../src/config.js', () => ({ config: { k50Host: '192.168.1.201', k50Port: 4370, commandPollMs: 7000 } }));
+vi.mock('../src/config.js', () => ({
+  config: { k50Host: '192.168.1.201', k50Port: 4370, commandPollMs: 7000, enrollScanTimeoutMs: 500, enrollScanPollMs: 10 },
+}));
 
 const { runCommandCycle } = await import('../src/commandLoop.js');
 
@@ -1687,14 +1730,17 @@ beforeEach(() => {
 });
 
 describe('runCommandCycle', () => {
-  it('writes the user to the device and reports success', async () => {
+  it('writes the user, starts capture, waits for the scan, and reports success', async () => {
     cloudClient.getPendingCommands.mockResolvedValue([{ id: 1, type: 'enroll', device_user_id: '5', member_id: 10 }]);
     zkDevice.fetchUsers.mockResolvedValue([]);
     zkDevice.writeUser.mockResolvedValue(undefined);
+    zkDevice.startEnroll.mockResolvedValue(undefined);
+    zkDevice.getUserTemplateExists.mockResolvedValue(true);
 
     await runCommandCycle();
 
     expect(zkDevice.writeUser).toHaveBeenCalledWith('192.168.1.201', 4370, expect.objectContaining({ uid: 5, userId: '5' }));
+    expect(zkDevice.startEnroll).toHaveBeenCalledWith('192.168.1.201', 4370, 5);
     expect(cloudClient.postCommandResult).toHaveBeenCalledWith(1, { status: 'done' });
   });
 
@@ -1718,6 +1764,18 @@ describe('runCommandCycle', () => {
     expect(cloudClient.postCommandResult).toHaveBeenCalledWith(3, { status: 'failed', errorMessage: 'device unreachable' });
   });
 
+  it('reports failed if the member never scans within the timeout', async () => {
+    cloudClient.getPendingCommands.mockResolvedValue([{ id: 4, type: 'enroll', device_user_id: '5', member_id: 10 }]);
+    zkDevice.fetchUsers.mockResolvedValue([]);
+    zkDevice.writeUser.mockResolvedValue(undefined);
+    zkDevice.startEnroll.mockResolvedValue(undefined);
+    zkDevice.getUserTemplateExists.mockResolvedValue(false);
+
+    await runCommandCycle();
+
+    expect(cloudClient.postCommandResult).toHaveBeenCalledWith(4, expect.objectContaining({ status: 'failed' }));
+  });
+
   it('does nothing when there are no pending commands', async () => {
     cloudClient.getPendingCommands.mockResolvedValue([]);
     await runCommandCycle();
@@ -1734,9 +1792,22 @@ Expected: FAIL — `bridge/src/commandLoop.js` doesn't exist yet.
 - [ ] **Step 4: Write `bridge/src/commandLoop.js`**
 
 ```js
-import { fetchUsers, writeUser } from './zkDevice.js';
+import { fetchUsers, writeUser, startEnroll, getUserTemplateExists } from './zkDevice.js';
 import { getPendingCommands, postCommandResult } from './cloudClient.js';
 import { config } from './config.js';
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForScan(uid) {
+  const deadline = Date.now() + config.enrollScanTimeoutMs;
+  while (Date.now() < deadline) {
+    if (await getUserTemplateExists(config.k50Host, config.k50Port, uid)) return true;
+    await wait(config.enrollScanPollMs);
+  }
+  return false;
+}
 
 async function runEnrollCommand(command) {
   const uid = Number(command.device_user_id);
@@ -1747,6 +1818,12 @@ async function runEnrollCommand(command) {
       return;
     }
     await writeUser(config.k50Host, config.k50Port, { uid, name: `Member ${command.member_id}`, userId: String(uid) });
+    await startEnroll(config.k50Host, config.k50Port, uid);
+    const scanned = await waitForScan(uid);
+    if (!scanned) {
+      await postCommandResult(command.id, { status: 'failed', errorMessage: 'Member did not scan their finger in time' });
+      return;
+    }
     await postCommandResult(command.id, { status: 'done' });
   } catch (err) {
     await postCommandResult(command.id, { status: 'failed', errorMessage: err.message });
@@ -1830,12 +1907,13 @@ cloud never calls it.
 - **Attendance loop** (every 20s): reads new checkin logs off the device and
   posts them to the cloud.
 - **Command loop** (every 7s): checks the cloud for pending fingerprint
-  enrollment commands, assigns the member's device slot on the device, and
-  reports success or failure back to the cloud.
+  enrollment commands, assigns the member's device slot, remotely starts the
+  device's own finger-capture prompt, waits (up to a minute) for the member
+  to complete the scan, and reports success or failure back to the cloud.
 
-Staff still use the device's own "User Mgmt" menu to physically scan a
-member's finger — this bridge only assigns the device slot; it does not
-trigger a remote scan.
+Staff only click "Enroll fingerprint" in the app — the bridge remotely
+triggers the device's capture screen, so nobody needs to touch the device's
+own menus.
 ```
 
 - [ ] **Step 3: Verify the bridge boots (without a real device — expect connection errors, not crashes)**
@@ -1893,7 +1971,9 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 
 const POLL_INTERVAL_MS = 2000;
-const POLL_TIMEOUT_MS = 20000;
+// Longer than the bridge's own enrollScanTimeoutMs (60s) so the UI doesn't
+// give up on the command before the bridge itself reports failure.
+const POLL_TIMEOUT_MS = 90000;
 
 export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip = false, onDone }) {
   const [status, setStatus] = useState('idle');
@@ -1911,7 +1991,7 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
       if (command.status === 'done') {
         stopPolling();
         setAssignedSlot(command.device_user_id);
-        setStatus('ready-to-scan');
+        setStatus('enrolled');
         return;
       }
       if (command.status === 'failed') {
@@ -1961,13 +2041,13 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
       {status === 'queuing' && <p className="page-sub">Assigning a device slot…</p>}
       {status === 'polling' && (
         <>
-          <p className="page-sub">Waiting for the fingerprint bridge…</p>
+          <p className="page-sub">Ask the member to scan their finger at the fingerprint device now — it will light up and prompt for a scan.</p>
           <button type="button" onClick={cancelPolling}>Cancel</button>
         </>
       )}
-      {status === 'ready-to-scan' && (
+      {status === 'enrolled' && (
         <>
-          <p>Device slot #{assignedSlot} assigned. Go to the fingerprint device and use <strong>User Mgmt</strong> to scan this member's fingerprint for that slot.</p>
+          <p>Fingerprint enrolled for device slot #{assignedSlot}.</p>
           <button type="button" onClick={startEnroll}>Re-enroll</button>
           {onDone && <button type="button" onClick={onDone}>Continue</button>}
         </>
@@ -1980,7 +2060,7 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
 - [ ] **Step 2: Check for existing component tests**
 
 Run: `cd "C:\Users\Muhammad Essa\Desktop\Gym Rock" && grep -rln "EnrollFingerprintStep" web/tests web/src 2>/dev/null`
-If a test file for this component exists, read it, rewrite its assertions to match the new `status` values (`queuing`/`polling`/`ready-to-scan`) and the `/device-commands/:id` polling endpoint instead of the old `/enroll-fingerprint/status` with `enrolled: boolean`, following whatever test runner/utilities (`@testing-library/react`, etc.) that existing file already uses. If no such test file exists, skip this step — the component has no existing coverage to update.
+If a test file for this component exists, read it, rewrite its assertions to match the new `status` values (`queuing`/`polling`/`enrolled`) and the `/device-commands/:id` polling endpoint instead of the old `/enroll-fingerprint/status` with `enrolled: boolean`, following whatever test runner/utilities (`@testing-library/react`, etc.) that existing file already uses. If no such test file exists, skip this step — the component has no existing coverage to update.
 
 - [ ] **Step 3: Run the web test suite**
 
@@ -1991,7 +2071,7 @@ Expected: PASS.
 
 ```powershell
 git add web/src/components/EnrollFingerprintStep.jsx
-git commit -m "refactor: EnrollFingerprintStep polls device-commands status, no remote scan trigger"
+git commit -m "refactor: EnrollFingerprintStep polls device-commands status for remote-triggered scan"
 ```
 
 If Step 2 found and updated a test file, add it to this commit too.
