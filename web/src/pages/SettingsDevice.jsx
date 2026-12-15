@@ -1,35 +1,58 @@
+import { useAuth } from '../auth/AuthContext.jsx';
 import useSettingsDraft from './useSettingsDraft.js';
 
-const KEYS = ['k50Host', 'k50Port'];
+const KEYS = ['bridgeApiKey', 'lastBridgeSeenAt'];
 
 function toBody(draft) {
-  const host = String(draft.k50Host ?? '').trim();
-  const port = Number(draft.k50Port);
-  if (Number.isNaN(port)) throw new Error('Enter a valid port number');
-  return { k50Host: host, k50Port: port };
+  return { bridgeApiKey: String(draft.bridgeApiKey ?? '').trim() };
+}
+
+function generateKey() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function bridgeHealth(lastBridgeSeenAt) {
+  if (!lastBridgeSeenAt) return { label: 'Never connected', ok: false };
+  const ageMs = Date.now() - new Date(lastBridgeSeenAt).getTime();
+  if (ageMs <= 60_000) return { label: `Connected (last seen ${Math.round(ageMs / 1000)}s ago)`, ok: true };
+  return { label: `Offline (last seen ${new Date(lastBridgeSeenAt).toLocaleString()})`, ok: false };
 }
 
 export default function SettingsDevice() {
+  const { user } = useAuth();
+  const isOwner = user?.role === 'owner';
   const { draft, set, save, error, saved, busy } = useSettingsDraft(KEYS, toBody);
   if (!draft) return error ? <p className="error">{error}</p> : null;
 
+  const health = bridgeHealth(draft.lastBridgeSeenAt);
+
   return (
-    <form className="card form-card settings-form" onSubmit={save}>
-      <div className="form-grid">
-        <label className="field"><span>Device host / IP</span>
-          <input className="input" type="text" value={draft.k50Host} onChange={(e) => set('k50Host', e.target.value)} placeholder="192.168.1.201" />
-          <small className="field-hint">IP address of the K50 fingerprint device on the gym's network</small>
-        </label>
-        <label className="field"><span>Device port</span>
-          <input className="input" type="number" min="1" step="1" inputMode="numeric" value={draft.k50Port} onChange={(e) => set('k50Port', e.target.value)} />
-          <small className="field-hint">Usually 4370</small>
-        </label>
-      </div>
-      {error && <p className="error">{error}</p>}
-      <div className="form-actions">
-        <button className="btn" type="submit" disabled={busy}>Save changes</button>
-        {saved && <span className="saved-note" role="status">Saved</span>}
-      </div>
-    </form>
+    <div className="card form-card settings-form">
+      <h2>Fingerprint bridge</h2>
+      <p className={health.ok ? 'status-ok' : 'status-warn'} role="status">{health.label}</p>
+
+      {isOwner ? (
+        <form onSubmit={save}>
+          <div className="form-grid">
+            <label className="field"><span>Bridge API key</span>
+              <input className="input" value={draft.bridgeApiKey ?? ''} onChange={(e) => set('bridgeApiKey', e.target.value)} />
+            </label>
+            <div className="field-row">
+              <button className="btn btn-secondary" type="button" onClick={() => set('bridgeApiKey', generateKey())}>Generate</button>
+            </div>
+            <small className="field-hint">Paste this into the bridge's local .env as BRIDGE_API_KEY, on the gym PC running the bridge.</small>
+          </div>
+          {error && <p className="error">{error}</p>}
+          <div className="form-actions">
+            <button className="btn" type="submit" disabled={busy}>Save changes</button>
+            {saved && <span className="saved-note" role="status">Saved</span>}
+          </div>
+        </form>
+      ) : (
+        <p className="field-hint">Only the gym owner can view or change the bridge API key.</p>
+      )}
+    </div>
   );
 }
