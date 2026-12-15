@@ -99,7 +99,7 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
 
       {status === 'polling' && (
         <div className="form-actions">
-          <p className="page-sub">Go to the K50 device now and have the member scan their finger — the device is waiting to capture it.</p>
+          <p className="page-sub">Go to the K50 device now. Have the member press the SAME finger on the scanner, lift it, and press again — 3 times total. The device needs all 3 presses to capture a usable fingerprint.</p>
           <button className="btn btn-ghost btn-sm" type="button" onClick={cancelPolling}>Cancel</button>
         </div>
       )}
