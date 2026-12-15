@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 
 const POLL_INTERVAL_MS = 2500;
-const POLL_TIMEOUT_MS = 20000;
+// Must exceed the bridge's own command-pickup delay (commandPollMs, ~7s) plus
+// its enroll scan window (enrollScanTimeoutMs, 60s) - the bridge blocks for
+// the whole scan before reporting 'done'/'failed', so a shorter timeout here
+// gives up on a command that is still legitimately in progress.
+const POLL_TIMEOUT_MS = 75000;
 
-// There is no remote-triggered scan: the bridge only writes the member's record to a device
-// user-slot (`writeUser`) when it picks up the queued 'enroll' command. Once that command
-// reports 'done', staff still have to walk to the K50 device itself and scan the member's
-// finger for that slot/ID from the device's own User Management menu — nothing here performs
-// the scan remotely.
+// The bridge's enroll command does more than reserve a slot: once it picks up the queued
+// command it puts the K50 into capture mode and blocks until the member's finger is scanned
+// (or it times out), then reports 'done' only after the template was actually captured. So by
+// the time this component sees status 'done', enrollment is already complete — the member must
+// scan BEFORE 'done' appears, not after.
 export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip = false, onDone }) {
   const [status, setStatus] = useState('idle'); // idle | queuing | polling | done | failed
   const [error, setError] = useState('');
@@ -95,7 +99,7 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
 
       {status === 'polling' && (
         <div className="form-actions">
-          <p className="page-sub">Waiting for the fingerprint bridge to assign the device slot…</p>
+          <p className="page-sub">Go to the K50 device now and have the member scan their finger — the device is waiting to capture it.</p>
           <button className="btn btn-ghost btn-sm" type="button" onClick={cancelPolling}>Cancel</button>
         </div>
       )}
@@ -103,8 +107,7 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
       {status === 'done' && (
         <div className="form-actions">
           <p>
-            Device slot #{assignedSlot} assigned. Go to the K50 device now and, from its User
-            Management menu, scan the member's finger for slot #{assignedSlot} to finish enrollment.
+            Fingerprint enrolled for device slot #{assignedSlot}.
           </p>
           <button className="btn btn-ghost btn-sm" type="button" onClick={startEnroll}>Re-enroll fingerprint</button>
           {onDone && <button className="btn btn-sm" type="button" onClick={() => onDone()}>Continue</button>}

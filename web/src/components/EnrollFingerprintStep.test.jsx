@@ -46,7 +46,7 @@ describe('EnrollFingerprintStep', () => {
     });
 
     expect(h.api).toHaveBeenCalledWith('/members/1/enroll-fingerprint', { method: 'POST' });
-    expect(screen.getByText(/waiting for the fingerprint bridge/i)).toBeTruthy();
+    expect(screen.getByText(/have the member scan their finger/i)).toBeTruthy();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2500);
@@ -57,8 +57,7 @@ describe('EnrollFingerprintStep', () => {
       await vi.advanceTimersByTimeAsync(2500);
     });
 
-    expect(screen.getByText(/device slot #7 assigned/i)).toBeTruthy();
-    expect(screen.getByText(/scan the member's finger for slot #7/i)).toBeTruthy();
+    expect(screen.getByText(/fingerprint enrolled for device slot #7/i)).toBeTruthy();
   });
 
   it('shows the error message when the command fails', async () => {
@@ -88,7 +87,7 @@ describe('EnrollFingerprintStep', () => {
     });
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(25000);
+      await vi.advanceTimersByTimeAsync(80000);
     });
 
     expect(screen.getByText(/did not respond in time/i)).toBeTruthy();
