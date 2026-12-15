@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit, { MemoryStore } from 'express-rate-limit';
+import rateLimit, { MemoryStore, ipKeyGenerator } from 'express-rate-limit';
 import { z } from 'zod';
 import { asyncHandler, AppError } from '../../shared/errors.js';
 import { registrationUpload } from './registration.upload.js';
@@ -16,7 +16,7 @@ const submitLimiter = rateLimit({
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => req.ip,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
   store: submitLimiterStore,
 });
 
