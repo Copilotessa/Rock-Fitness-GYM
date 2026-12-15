@@ -1,22 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { setSetting } from '../src/modules/settings/settings.service.js';
+import { db } from '../src/db/connection.js';
 import { resetDb, makeMember, makeAttendance, tokenFor } from './helpers.js';
-import * as deviceClient from '../src/modules/attendance/device.client.js';
-
-vi.mock('../src/modules/attendance/device.client.js', () => ({
-  fetchUsers: vi.fn().mockResolvedValue([]),
-  fetchAttendances: vi.fn().mockResolvedValue([]),
-  writeUser: vi.fn().mockResolvedValue(),
-  startEnroll: vi.fn().mockResolvedValue(),
-  getUserTemplateExists: vi.fn().mockResolvedValue(false),
-}));
 
 const app = createApp();
 beforeEach(async () => {
   await resetDb();
-  await setSetting('k50Host', '192.168.1.201');
 });
 
 describe('GET /api/attendance/member/:id', () => {
@@ -72,98 +63,43 @@ describe('GET /api/attendance/today', () => {
   });
 });
 
-describe('POST /api/members/:id/enroll-fingerprint', () => {
-  it('is accessible to staff, not just owner', async () => {
-    const memberId = await makeMember({ member: { device_user_id: null } });
-    const t = await tokenFor(app, 'staff');
+describe('POST /api/attendance/sync', () => {
+  it('rejects without a valid bridge key', async () => {
     const res = await request(app)
-      .post(`/api/members/${memberId}/enroll-fingerprint`)
-      .set('Authorization', `Bearer ${t}`);
+      .post('/api/attendance/sync')
+      .send({ records: [] });
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects with the wrong bridge key', async () => {
+    await db('settings').insert({ name: 'bridgeApiKey', value: JSON.stringify('bridge-key') }).onConflict('name').merge();
+    const res = await request(app)
+      .post('/api/attendance/sync')
+      .set('x-bridge-api-key', 'wrong-key')
+      .send({ records: [] });
+    expect(res.status).toBe(401);
+  });
+
+  it('inserts attendance rows from records with a valid bridge key', async () => {
+    await db('settings').insert({ name: 'bridgeApiKey', value: JSON.stringify('bridge-key') }).onConflict('name').merge();
+    const memberId = await makeMember({ member: { device_user_id: '7' } });
+
+    const res = await request(app)
+      .post('/api/attendance/sync')
+      .set('x-bridge-api-key', 'bridge-key')
+      .send({ records: [{ deviceUserId: '7', recordTime: '2026-12-10 08:00:00' }] });
+
     expect(res.status).toBe(200);
-    expect(res.body.deviceUserId).toBeDefined();
+    const rows = await db('attendance').where({ member_id: memberId });
+    expect(rows).toHaveLength(1);
   });
 
-  it('404s for a nonexistent member', async () => {
-    const t = await tokenFor(app, 'staff');
+  it('does not require a logged-in user session', async () => {
+    await setSetting('bridgeApiKey', 'bridge-key');
     const res = await request(app)
-      .post('/api/members/999999/enroll-fingerprint')
-      .set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(404);
-  });
-
-  it('returns a clear error when the device is not configured, instead of attempting a connection', async () => {
-    await setSetting('k50Host', '');
-    const memberId = await makeMember({ member: { device_user_id: null } });
-    const t = await tokenFor(app, 'staff');
-    const res = await request(app)
-      .post(`/api/members/${memberId}/enroll-fingerprint`)
-      .set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('DEVICE_NOT_CONFIGURED');
-  });
-});
-
-describe('owner can also access attendance routes', () => {
-  it('owner can enroll a member', async () => {
-    const memberId = await makeMember({ member: { device_user_id: null } });
-    const t = await tokenFor(app, 'owner');
-    const res = await request(app)
-      .post(`/api/members/${memberId}/enroll-fingerprint`)
-      .set('Authorization', `Bearer ${t}`);
+      .post('/api/attendance/sync')
+      .set('x-bridge-api-key', 'bridge-key')
+      .send({ records: [] });
     expect(res.status).toBe(200);
-  });
-
-  it('owner can view member attendance history', async () => {
-    const memberId = await makeMember({ member: { device_user_id: '1' } });
-    const t = await tokenFor(app, 'owner');
-    const res = await request(app)
-      .get(`/api/attendance/member/${memberId}`)
-      .set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(200);
-  });
-});
-
-describe('GET /api/members/:id/enroll-fingerprint/status', () => {
-  it('returns enrolled: true when the device reports a template', async () => {
-    const memberId = await makeMember({ member: { device_user_id: '5' } });
-    deviceClient.getUserTemplateExists.mockResolvedValue(true);
-    const t = await tokenFor(app, 'staff');
-    const res = await request(app)
-      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
-      .set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enrolled: true });
-  });
-
-  it('returns enrolled: false when the device reports no template', async () => {
-    const memberId = await makeMember({ member: { device_user_id: '5' } });
-    deviceClient.getUserTemplateExists.mockResolvedValue(false);
-    const t = await tokenFor(app, 'staff');
-    const res = await request(app)
-      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
-      .set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enrolled: false });
-  });
-
-  it('is accessible to staff, not just owner', async () => {
-    const memberId = await makeMember({ member: { device_user_id: '5' } });
-    deviceClient.getUserTemplateExists.mockResolvedValue(false);
-    const t = await tokenFor(app, 'staff');
-    const res = await request(app)
-      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
-      .set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(200);
-  });
-
-  it('returns a clear error when the device is not configured, instead of attempting a connection', async () => {
-    await setSetting('k50Host', '');
-    const memberId = await makeMember({ member: { device_user_id: '5' } });
-    const t = await tokenFor(app, 'staff');
-    const res = await request(app)
-      .get(`/api/members/${memberId}/enroll-fingerprint/status`)
-      .set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('DEVICE_NOT_CONFIGURED');
   });
 });
