@@ -1,19 +1,19 @@
-import { writeUser } from './zkDevice.js';
+import { enrollFingerprint } from './zkDevice.js';
 import { getPendingCommands, postCommandResult } from './cloudClient.js';
 import { config } from './config.js';
 
-// There is no remote-triggered fingerprint scan: the bridge only writes the
-// user record (assigning the device_user_id slot) onto the device. Staff
-// then scan the member's finger using the device's own menu; the bridge has
-// no way to know when that later scan happens, and isn't supposed to wait
-// for it.
+// Remotely opens the device's fingerprint-capture UI for the assigned uid
+// and waits (polling the device's own finger-template count) for staff to
+// actually scan the member's finger on it, up to enrollScanTimeoutMs.
 async function runEnrollCommand(command) {
   const uid = Number(command.device_user_id);
   try {
-    await writeUser(config.k50Host, config.k50Port, {
+    await enrollFingerprint(config.k50Host, config.k50Port, {
       uid,
       name: `Member ${command.member_id}`,
       userId: String(uid),
+      timeoutMs: config.enrollScanTimeoutMs,
+      pollMs: config.enrollScanPollMs,
     });
     await postCommandResult(command.id, { status: 'done' });
   } catch (err) {
