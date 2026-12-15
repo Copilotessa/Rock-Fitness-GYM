@@ -17,7 +17,14 @@ async function runEnrollCommand(command) {
     });
     await postCommandResult(command.id, { status: 'done' });
   } catch (err) {
-    await postCommandResult(command.id, { status: 'failed', errorMessage: err.message });
+    try {
+      await postCommandResult(command.id, { status: 'failed', errorMessage: err.message });
+    } catch (postErr) {
+      // The cloud may have already recorded a result for this command (e.g. a
+      // concurrent bridge instance got there first) - log and move on rather
+      // than let a reporting failure crash the whole command loop.
+      console.error(`command loop: failed to report result for command ${command.id}:`, postErr.message);
+    }
   }
 }
 

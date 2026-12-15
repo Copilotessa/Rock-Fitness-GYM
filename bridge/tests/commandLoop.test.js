@@ -47,6 +47,14 @@ describe('runCommandCycle', () => {
     expect(cloudClient.postCommandResult).toHaveBeenCalledWith(3, { status: 'failed', errorMessage: 'device unreachable' });
   });
 
+  it('does not throw if reporting the failure result itself fails', async () => {
+    cloudClient.getPendingCommands.mockResolvedValue([{ id: 4, type: 'enroll', device_user_id: '5', member_id: 10 }]);
+    zkDevice.enrollFingerprint.mockRejectedValue(new Error('device unreachable'));
+    cloudClient.postCommandResult.mockRejectedValue(new Error('409 ALREADY_APPLIED'));
+
+    await expect(runCommandCycle()).resolves.toBeUndefined();
+  });
+
   it('ignores command types it does not know about', async () => {
     cloudClient.getPendingCommands.mockResolvedValue([{ id: 6, type: 'something-else', device_user_id: '5', member_id: 10 }]);
 
