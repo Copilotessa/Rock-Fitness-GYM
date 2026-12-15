@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://rock-fitness-api.onrender.com/api/:path*" }
+  ]
+}
