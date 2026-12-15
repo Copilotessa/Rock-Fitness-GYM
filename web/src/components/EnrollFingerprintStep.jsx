@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 
-const POLL_INTERVAL_MS = 2000;
-const POLL_TIMEOUT_MS = 120000;
+const POLL_INTERVAL_MS = 2500;
+const POLL_TIMEOUT_MS = 20000;
 
+// There is no remote-triggered scan: the bridge only writes the member's record to a device
+// user-slot (`writeUser`) when it picks up the queued 'enroll' command. Once that command
+// reports 'done', staff still have to walk to the K50 device itself and scan the member's
+// finger for that slot/ID from the device's own User Management menu — nothing here performs
+// the scan remotely.
 export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip = false, onDone }) {
-  const [status, setStatus] = useState('idle');
+  const [status, setStatus] = useState('idle'); // idle | queuing | polling | done | failed
   const [error, setError] = useState('');
+  const [assignedSlot, setAssignedSlot] = useState(deviceUserId ?? null);
   const intervalRef = useRef(null);
   const deadlineRef = useRef(null);
+  const commandIdRef = useRef(null);
 
   function stopPolling() {
     clearInterval(intervalRef.current);
@@ -17,10 +24,17 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
 
   async function poll() {
     try {
-      const { enrolled } = await api(`/members/${memberId}/enroll-fingerprint/status`);
-      if (enrolled) {
+      const { command } = await api(`/device-commands/${commandIdRef.current}`);
+      if (command.status === 'done') {
         stopPolling();
-        setStatus('enrolled');
+        setAssignedSlot(command.device_user_id);
+        setStatus('done');
+        return;
+      }
+      if (command.status === 'failed') {
+        stopPolling();
+        setError(command.error_message || 'Enrollment failed');
+        setStatus('failed');
         return;
       }
     } catch (err) {
@@ -28,20 +42,28 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
     }
     if (Date.now() >= deadlineRef.current) {
       stopPolling();
-      setStatus('timed-out');
+      setError('The fingerprint bridge did not respond in time. Check that it is running and try again.');
+      setStatus('failed');
     }
   }
 
   async function startEnroll() {
     setError('');
-    setStatus('writing');
+    setStatus('queuing');
+    let result;
     try {
-      await api(`/members/${memberId}/enroll-fingerprint`, { method: 'POST' });
+      result = await api(`/members/${memberId}/enroll-fingerprint`, { method: 'POST' });
     } catch (err) {
-      setError(err.message);
+      if (err.code === 'BRIDGE_OFFLINE') {
+        setError("The fingerprint bridge isn't connected. Make sure it's running and try again.");
+      } else {
+        setError(err.message);
+      }
       setStatus('idle');
       return;
     }
+    commandIdRef.current = result.commandId;
+    setAssignedSlot(result.deviceUserId);
     setStatus('polling');
     deadlineRef.current = Date.now() + POLL_TIMEOUT_MS;
     intervalRef.current = setInterval(poll, POLL_INTERVAL_MS);
@@ -60,38 +82,40 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
 
       {status === 'idle' && (
         <div className="form-actions">
-          <button className="btn btn-sm" onClick={startEnroll}>
+          <button className="btn btn-sm" type="button" onClick={startEnroll}>
             {deviceUserId ? 'Re-enroll fingerprint' : 'Enroll fingerprint'}
           </button>
-          {showSkip && (
-            <button className="btn btn-ghost btn-sm" onClick={() => onDone()}>Skip for now</button>
+          {showSkip && onDone && (
+            <button className="btn btn-ghost btn-sm" type="button" onClick={() => onDone()}>Skip for now</button>
           )}
         </div>
       )}
 
-      {status === 'writing' && <p className="page-sub">Enrolling…</p>}
+      {status === 'queuing' && <p className="page-sub">Assigning a device slot…</p>}
 
       {status === 'polling' && (
         <div className="form-actions">
-          <p className="page-sub">Waiting for scan on device…</p>
-          <button className="btn btn-ghost btn-sm" onClick={cancelPolling}>Cancel</button>
+          <p className="page-sub">Waiting for the fingerprint bridge to assign the device slot…</p>
+          <button className="btn btn-ghost btn-sm" type="button" onClick={cancelPolling}>Cancel</button>
         </div>
       )}
 
-      {status === 'enrolled' && (
+      {status === 'done' && (
         <div className="form-actions">
-          <p>✓ Fingerprint added</p>
-          <button className="btn btn-ghost btn-sm" onClick={startEnroll}>Re-enroll fingerprint</button>
-          {showSkip && <button className="btn btn-sm" onClick={() => onDone()}>Continue</button>}
+          <p>
+            Device slot #{assignedSlot} assigned. Go to the K50 device now and, from its User
+            Management menu, scan the member's finger for slot #{assignedSlot} to finish enrollment.
+          </p>
+          <button className="btn btn-ghost btn-sm" type="button" onClick={startEnroll}>Re-enroll fingerprint</button>
+          {onDone && <button className="btn btn-sm" type="button" onClick={() => onDone()}>Continue</button>}
         </div>
       )}
 
-      {status === 'timed-out' && (
+      {status === 'failed' && (
         <div className="form-actions">
-          <p className="error">No scan detected</p>
-          <button className="btn btn-sm" onClick={startEnroll}>Try again</button>
-          {showSkip && (
-            <button className="btn btn-ghost btn-sm" onClick={() => onDone()}>Skip for now</button>
+          <button className="btn btn-sm" type="button" onClick={startEnroll}>Try again</button>
+          {showSkip && onDone && (
+            <button className="btn btn-ghost btn-sm" type="button" onClick={() => onDone()}>Skip for now</button>
           )}
         </div>
       )}
