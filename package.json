@@ -1,10 +1,11 @@
 {
   "name": "rock-fitness",
   "private": true,
-  "workspaces": ["api", "web"],
+  "workspaces": ["api", "web", "bridge"],
   "scripts": {
     "dev:api": "npm -w api run dev",
     "dev:web": "npm -w web run dev",
-    "test": "npm -w api test && npm -w web test"
+    "dev:bridge": "npm -w bridge run dev",
+    "test": "npm -w api test && npm -w web test && npm -w bridge test"
   }
 }
