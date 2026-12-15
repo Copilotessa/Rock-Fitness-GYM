@@ -141,6 +141,33 @@ describe('members API: list, search, filter, stats', () => {
   });
 });
 
+describe('POST /api/members/:id/enroll-fingerprint', () => {
+  async function markBridgeFresh() {
+    await db('settings').insert({ name: 'lastBridgeSeenAt', value: JSON.stringify(new Date().toISOString()) })
+      .onConflict('name').merge();
+  }
+
+  it('rejects when the bridge is offline', async () => {
+    const memberId = await makeMember();
+    const token = await tokenFor(app, 'owner');
+    const res = await request(app).post(`/api/members/${memberId}/enroll-fingerprint`).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('BRIDGE_OFFLINE');
+  });
+
+  it('queues a pending command and returns 202 when the bridge is online', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const token = await tokenFor(app, 'owner');
+    const res = await request(app).post(`/api/members/${memberId}/enroll-fingerprint`).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(202);
+    expect(res.body.commandId).toBeTypeOf('number');
+    expect(res.body.deviceUserId).toBe('1');
+    const row = await db('device_commands').where({ id: res.body.commandId }).first();
+    expect(row.status).toBe('pending');
+  });
+});
+
 describe('members API: trainer edits and bad input', () => {
   it('lets a member with a deactivated trainer be edited, but not moved to another inactive trainer', async () => {
     const t = await tokenFor(app, 'staff');

@@ -11,8 +11,7 @@ import {
 import {
   freezeMember, unfreezeMember, deactivateMember, reactivateMember, blockMember, unblockMember,
 } from './lifecycle.service.js';
-import { getSettings } from '../settings/settings.service.js';
-import { enrollFingerprint, checkFingerprintEnrolled } from '../attendance/attendance.service.js';
+import { queueEnrollCommand } from '../attendance/deviceCommands.service.js';
 
 const freezeSchema = z.object({
   days: z.number().int().min(1).max(365),
@@ -137,24 +136,10 @@ router.post('/:id/unblock', requireRole('owner'), asyncHandler(async (req, res) 
   res.json({ member: await unblockMember(idParam(req), req.user) });
 }));
 
-router.post(
-  '/:id/enroll-fingerprint',
-  asyncHandler(async (req, res) => {
-    const id = idParam(req);
-    const settings = await getSettings();
-    const result = await enrollFingerprint(id, { host: settings.k50Host, port: settings.k50Port });
-    res.json(result);
-  }),
-);
-
-router.get(
-  '/:id/enroll-fingerprint/status',
-  asyncHandler(async (req, res) => {
-    const id = idParam(req);
-    const settings = await getSettings();
-    const result = await checkFingerprintEnrolled(id, { host: settings.k50Host, port: settings.k50Port });
-    res.json(result);
-  }),
-);
+router.post('/:id/enroll-fingerprint', asyncHandler(async (req, res) => {
+  const id = idParam(req);
+  const result = await queueEnrollCommand(id);
+  res.status(202).json(result);
+}));
 
 export default router;
