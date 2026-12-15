@@ -67,4 +67,19 @@ describe('runCommandCycle', () => {
     await expect(runCommandCycle()).resolves.toBeUndefined();
     expect(zkDevice.enrollFingerprint).not.toHaveBeenCalled();
   });
+
+  it('ignores an overlapping call while a cycle is still in flight', async () => {
+    cloudClient.getPendingCommands.mockResolvedValue([{ id: 1, type: 'enroll', device_user_id: '5', member_id: 10 }]);
+    let resolveEnroll;
+    zkDevice.enrollFingerprint.mockReturnValue(new Promise((resolve) => { resolveEnroll = resolve; }));
+
+    const firstCycle = runCommandCycle();
+    await runCommandCycle(); // should no-op while the first cycle is still running
+
+    expect(cloudClient.getPendingCommands).toHaveBeenCalledTimes(1);
+    expect(zkDevice.enrollFingerprint).toHaveBeenCalledTimes(1);
+
+    resolveEnroll(undefined);
+    await firstCycle;
+  });
 });

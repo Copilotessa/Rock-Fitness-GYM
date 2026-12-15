@@ -21,20 +21,37 @@ async function runEnrollCommand(command) {
   }
 }
 
+let cycleInFlight = false;
+
 export async function runCommandCycle() {
-  let commands;
+  if (cycleInFlight) return;
+  cycleInFlight = true;
   try {
-    commands = await getPendingCommands();
-  } catch (err) {
-    console.error('command loop: failed to fetch pending commands:', err.message);
-    return;
-  }
-  for (const command of commands) {
-    if (command.type === 'enroll') await runEnrollCommand(command);
+    let commands;
+    try {
+      commands = await getPendingCommands();
+    } catch (err) {
+      console.error('command loop: failed to fetch pending commands:', err.message);
+      return;
+    }
+    for (const command of commands) {
+      if (command.type === 'enroll') await runEnrollCommand(command);
+    }
+  } finally {
+    cycleInFlight = false;
   }
 }
 
+// An enroll command can block one cycle for up to enrollScanTimeoutMs, far
+// longer than commandPollMs, so the next cycle is scheduled only after the
+// current one finishes (rather than via setInterval) to avoid fetching and
+// running the same still-pending command concurrently.
 export function startCommandLoop() {
-  runCommandCycle();
-  return setInterval(runCommandCycle, config.commandPollMs);
+  let stopped = false;
+  const tick = async () => {
+    await runCommandCycle();
+    if (!stopped) timer = setTimeout(tick, config.commandPollMs);
+  };
+  let timer = setTimeout(tick, 0);
+  return { stop: () => { stopped = true; clearTimeout(timer); } };
 }

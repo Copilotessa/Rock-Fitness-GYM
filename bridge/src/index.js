@@ -12,7 +12,7 @@ console.log('K50 bridge running. Attendance and command loops started.');
 function shutdown(signal) {
   console.log(`K50 bridge received ${signal}, shutting down.`);
   clearInterval(attendanceTimer);
-  clearInterval(commandTimer);
+  commandTimer.stop();
   process.exit(0);
 }
 
