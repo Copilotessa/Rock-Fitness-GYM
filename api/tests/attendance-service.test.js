@@ -67,6 +67,19 @@ describe('syncAttendance', () => {
     expect(rows).toHaveLength(0);
   });
 
+  it('recovers the uid when the device reports it as a raw control byte instead of an ascii digit', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '1' } });
+
+    await syncAttendance([
+      { deviceUserId: '\u0001', recordTime: new Date('2026-12-01T09:00:00') },
+    ]);
+
+    const rows = await db('attendance').select();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].member_id).toBe(memberId);
+    expect(rows[0].device_user_id).toBe(1);
+  });
+
   it('does not insert a duplicate for the same device_user_id and checked_in_at', async () => {
     const memberId = await makeMember({ member: { device_user_id: '7' } });
     const record = { deviceUserId: '7', recordTime: new Date('2026-12-01T09:00:00') };
