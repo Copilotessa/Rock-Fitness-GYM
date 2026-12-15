@@ -15,7 +15,7 @@ export async function syncAttendance(records) {
     const row = {
       member_id: member ? member.id : null,
       device_user_id: deviceUserId,
-      checked_in_at: record.recordTime,
+      checked_in_at: new Date(record.recordTime),
       member_status_at_checkin: member ? (['active', 'grace'].includes(member.status) ? 'active' : 'inactive') : 'unknown',
     };
 
