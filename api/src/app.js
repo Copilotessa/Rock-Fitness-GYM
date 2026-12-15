@@ -21,6 +21,10 @@ import registrationStaffRoutes from './modules/registration/registration.staff.r
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  // Requests arrive via Vercel's edge then Render's own load balancer (2 hops)
+  // before reaching this process; trusting them lets req.ip resolve to the
+  // real client IP instead of collapsing every request onto one proxy IP.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 2));
   // CORS_ORIGIN: comma-separated allowed origins; unset allows any (dev only).
   const corsOrigins = process.env.CORS_ORIGIN?.split(',').map((s) => s.trim()).filter(Boolean);
   app.use(cors(corsOrigins?.length ? { origin: corsOrigins } : undefined));
