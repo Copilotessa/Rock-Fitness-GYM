@@ -14,7 +14,7 @@ const POLL_TIMEOUT_MS = 75000;
 // the time this component sees status 'done', enrollment is already complete — the member must
 // scan BEFORE 'done' appears, not after.
 export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip = false, onDone }) {
-  const [status, setStatus] = useState('idle'); // idle | queuing | polling | done | failed
+  const [status, setStatus] = useState(deviceUserId ? 'done' : 'idle'); // idle | queuing | polling | done | failed
   const [error, setError] = useState('');
   const [assignedSlot, setAssignedSlot] = useState(deviceUserId ?? null);
   const intervalRef = useRef(null);
@@ -99,7 +99,7 @@ export default function EnrollFingerprintStep({ memberId, deviceUserId, showSkip
 
       {status === 'polling' && (
         <div className="form-actions">
-          <p className="page-sub">Go to the K50 device now. Have the member press the SAME finger on the scanner, lift it, and press again — 3 times total. The device needs all 3 presses to capture a usable fingerprint.</p>
+          <p className="page-sub">Have the member press the SAME finger on the scanner, lift it, and press again — 3 times total. The device needs all 3 presses to capture a usable fingerprint.</p>
           <button className="btn btn-ghost btn-sm" type="button" onClick={cancelPolling}>Cancel</button>
         </div>
       )}

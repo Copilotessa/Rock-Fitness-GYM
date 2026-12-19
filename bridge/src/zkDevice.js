@@ -1,11 +1,15 @@
 import ZKLib from 'node-zklib';
+import { createTCPHeader } from 'node-zklib/utils.js';
 
 const CMD_USER_WRQ = 8;
 const CMD_DELETE_USER = 18;
+const CMD_STARTVERIFY = 60;
 const CMD_STARTENROLL = 61;
 const CMD_CANCELCAPTURE = 62;
 const CMD_GET_FREE_SIZES = 50;
+const CMD_REG_EVENT = 500;
 const CMD_ACK_OK = 2000;
+const USHRT_MAX = 65535;
 
 function buildUserRecord({ uid, role, password, name, cardno, userId }) {
   const buf = Buffer.alloc(72);
@@ -93,15 +97,65 @@ async function getFingerCount(zk) {
   return data.readUInt32LE(32);
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+// Acks an unsolicited event packet pushed by the device during a capture
+// session. Ported from pyzk's __ack_ok: this reply uses a fixed replyId
+// (USHRT_MAX - 1), not the normal incrementing sequence executeCmd uses, and
+// is written straight to the socket rather than through executeCmd (which
+// would try to pair it with a one-shot response read).
+function ackEventOk(zklibTcp) {
+  const header = createTCPHeader(CMD_ACK_OK, zklibTcp.sessionId, USHRT_MAX - 1, Buffer.alloc(0));
+  zklibTcp.socket.write(header);
 }
 
-// Writes the user record (assigning the device_user_id slot), remotely opens
-// the device's fingerprint-capture UI for that uid, then polls the device's
-// finger-template count until it increases (scan completed) or timeoutMs
-// elapses. Always cancels capture mode on the device before returning.
-export async function enrollFingerprint(host, port, { uid, name, userId, timeoutMs, pollMs }) {
+// Reads raw packets the device pushes to the already-open socket during an
+// enroll capture session (3 finger presses), ack-ing each one, until it sees
+// a terminal status code or timeoutMs elapses. Ported byte-for-byte from
+// pyzk's enroll_user(): offset 16 in each raw packet (8-byte TCP framing + 8
+// -byte ZK header) is the capture status - 0 success, 4/6 timeout/failed, 5
+// duplicate finger, 0x64 one press done, keep waiting for the next.
+function waitForEnrollResult(zklibTcp, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const socket = zklibTcp.socket;
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      finish(() => reject(new Error('Timed out waiting for fingerprint scan')));
+    }, timeoutMs);
+
+    function finish(action) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket.removeListener('data', onData);
+      action();
+    }
+
+    function onData(data) {
+      ackEventOk(zklibTcp);
+      if (data.length <= 16) return;
+      const res = data.readUInt16LE(16);
+      if (res === 0) {
+        finish(() => resolve());
+      } else if (res === 5) {
+        finish(() => reject(new Error('Finger already enrolled on this device (duplicate)')));
+      } else if (res === 4 || res === 6) {
+        finish(() => reject(new Error('Fingerprint scan timed out or failed on device')));
+      }
+      // res === 0x64 (100): one press registered, 2 more to go - keep waiting.
+    }
+
+    socket.on('data', onData);
+  });
+}
+
+// Puts the device into a genuine remote capture session and waits for the
+// member to scan their finger, instead of requiring staff to trigger the
+// scan on the device's own menu. Ported from pyzk's enroll_user(), which is
+// known to work against real ZKTeco capture-enabled firmware - the original
+// hand-rolled CMD_STARTENROLL attempt here used the wrong payload shape and
+// polled an unrelated command mid-capture, which likely reset the device's
+// capture state before it ever got a real scan.
+export async function enrollFingerprint(host, port, { uid, name, userId, timeoutMs }) {
   return withDevice(host, port, async (zk) => {
     const record = buildUserRecord({
       uid,
@@ -117,31 +171,27 @@ export async function enrollFingerprint(host, port, { uid, name, userId, timeout
       throw new Error(`Device rejected user write (code ${writeCode})`);
     }
 
-    const fingerCountBefore = await getFingerCount(zk);
+    const zklibTcp = zk.zklibTcp;
 
-    const triggerPayload = Buffer.alloc(4);
-    triggerPayload.writeUInt16LE(uid, 0);
-    await zk.executeCmd(CMD_STARTENROLL, triggerPayload);
+    await zk.executeCmd(CMD_CANCELCAPTURE, '');
 
-    const deadline = Date.now() + timeoutMs;
-    let scanned = false;
-    while (Date.now() < deadline) {
-      await sleep(pollMs);
-      const fingerCountNow = await getFingerCount(zk);
-      if (fingerCountNow > fingerCountBefore) {
-        scanned = true;
-        break;
-      }
+    const payload = Buffer.alloc(26);
+    payload.write(String(userId), 0, 24, 'ascii');
+    payload.writeInt8(0, 24); // temp_id - always 0, this is a single-template enroll
+    payload.writeInt8(1, 25); // flag - 1 triggers capture on this connection
+
+    const startReply = await zk.executeCmd(CMD_STARTENROLL, payload);
+    const startCode = startReply.readUInt16LE(0);
+    if (startCode !== CMD_ACK_OK) {
+      throw new Error(`Device rejected enroll start (code ${startCode})`);
     }
 
     try {
-      await zk.executeCmd(CMD_CANCELCAPTURE, '');
-    } catch {
-      // best-effort; device may already have exited capture mode
-    }
-
-    if (!scanned) {
-      throw new Error('Timed out waiting for fingerprint scan');
+      await waitForEnrollResult(zklibTcp, timeoutMs);
+    } finally {
+      await zk.executeCmd(CMD_REG_EVENT, Buffer.alloc(4)).catch(() => {});
+      await zk.executeCmd(CMD_CANCELCAPTURE, '').catch(() => {});
+      await zk.executeCmd(CMD_STARTVERIFY, '').catch(() => {});
     }
   });
 }

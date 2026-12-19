@@ -33,7 +33,7 @@ describe('runCommandCycle', () => {
     expect(zkDevice.enrollFingerprint).toHaveBeenCalledWith(
       '192.168.1.201',
       4370,
-      expect.objectContaining({ uid: 5, userId: '5', timeoutMs: 60000, pollMs: 2000 }),
+      expect.objectContaining({ uid: 5, userId: '5', timeoutMs: 60000 }),
     );
     expect(cloudClient.postCommandResult).toHaveBeenCalledWith(1, { status: 'done' });
   });

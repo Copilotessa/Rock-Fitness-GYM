@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { EventEmitter } from 'node:events';
+
+const fakeSocket = new EventEmitter();
+fakeSocket.write = vi.fn();
 
 const mockZk = {
   createSocket: vi.fn(),
@@ -6,6 +10,7 @@ const mockZk = {
   getUsers: vi.fn(),
   getAttendances: vi.fn(),
   executeCmd: vi.fn(),
+  zklibTcp: { socket: fakeSocket, sessionId: 1 },
 };
 
 vi.mock('node-zklib', () => ({
@@ -16,6 +21,8 @@ const { fetchUsers, fetchAttendances, writeUser, enrollFingerprint } = await imp
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockZk.disconnect.mockResolvedValue(undefined);
+  fakeSocket.removeAllListeners();
 });
 
 describe('fetchUsers', () => {
@@ -62,14 +69,6 @@ describe('writeUser', () => {
 describe('enrollFingerprint', () => {
   const CMD_USER_WRQ = 8;
   const CMD_STARTENROLL = 61;
-  const CMD_CANCELCAPTURE = 62;
-  const CMD_GET_FREE_SIZES = 50;
-
-  function freeSizesBuffer(fingerCount) {
-    const buf = Buffer.alloc(100);
-    buf.writeUInt32LE(fingerCount, 32);
-    return buf;
-  }
 
   function ackOkBuffer() {
     const buf = Buffer.alloc(4);
@@ -77,40 +76,42 @@ describe('enrollFingerprint', () => {
     return buf;
   }
 
-  it('resolves once the finger-template count increases after triggering capture', async () => {
-    let fingerCount = 1;
+  // Raw packet as pushed by the device during a capture session: 8 bytes of
+  // TCP framing + 8 bytes of ZK header, then the status code at offset 16.
+  function statusPacket(status) {
+    const buf = Buffer.alloc(18);
+    buf.writeUInt16LE(status, 16);
+    return buf;
+  }
+
+  function setupHappyWrites() {
     mockZk.executeCmd.mockImplementation(async (cmd) => {
       if (cmd === CMD_USER_WRQ) return ackOkBuffer();
-      if (cmd === CMD_GET_FREE_SIZES) return freeSizesBuffer(fingerCount);
-      if (cmd === CMD_STARTENROLL) {
-        fingerCount = 2; // simulate the scan completing after the trigger
-        return Buffer.alloc(4);
-      }
-      if (cmd === CMD_CANCELCAPTURE) return Buffer.alloc(4);
-      throw new Error(`unexpected cmd ${cmd}`);
+      if (cmd === CMD_STARTENROLL) return ackOkBuffer();
+      return ackOkBuffer(); // CANCELCAPTURE / REG_EVENT / STARTVERIFY cleanup calls
     });
+  }
 
-    await enrollFingerprint('192.168.1.201', 4370, {
+  it('resolves once the device pushes a success status packet', async () => {
+    setupHappyWrites();
+
+    const promise = enrollFingerprint('192.168.1.201', 4370, {
       uid: 5,
       name: 'Member 10',
       userId: '5',
       timeoutMs: 200,
-      pollMs: 10,
     });
 
+    await vi.waitFor(() => expect(fakeSocket.listenerCount('data')).toBeGreaterThan(0));
+    fakeSocket.emit('data', statusPacket(0));
+
+    await expect(promise).resolves.toBeUndefined();
     expect(mockZk.executeCmd).toHaveBeenCalledWith(CMD_STARTENROLL, expect.any(Buffer));
-    expect(mockZk.executeCmd).toHaveBeenCalledWith(CMD_CANCELCAPTURE, '');
     expect(mockZk.disconnect).toHaveBeenCalled();
   });
 
-  it('throws a timeout error if the finger count never increases', async () => {
-    mockZk.executeCmd.mockImplementation(async (cmd) => {
-      if (cmd === CMD_USER_WRQ) return ackOkBuffer();
-      if (cmd === CMD_GET_FREE_SIZES) return freeSizesBuffer(1);
-      if (cmd === CMD_STARTENROLL) return Buffer.alloc(4);
-      if (cmd === CMD_CANCELCAPTURE) return Buffer.alloc(4);
-      throw new Error(`unexpected cmd ${cmd}`);
-    });
+  it('throws a timeout error if the device never pushes a status packet', async () => {
+    setupHappyWrites();
 
     await expect(
       enrollFingerprint('192.168.1.201', 4370, {
@@ -118,10 +119,8 @@ describe('enrollFingerprint', () => {
         name: 'Member 10',
         userId: '5',
         timeoutMs: 30,
-        pollMs: 10,
       }),
     ).rejects.toThrow(/Timed out waiting for fingerprint scan/);
-    expect(mockZk.executeCmd).toHaveBeenCalledWith(CMD_CANCELCAPTURE, '');
   });
 
   it('throws when the device rejects the user write, without triggering capture', async () => {
@@ -136,9 +135,24 @@ describe('enrollFingerprint', () => {
         name: 'Member 10',
         userId: '5',
         timeoutMs: 30,
-        pollMs: 10,
       }),
     ).rejects.toThrow(/Device rejected user write/);
     expect(mockZk.executeCmd).not.toHaveBeenCalledWith(CMD_STARTENROLL, expect.any(Buffer));
+  });
+
+  it('throws a duplicate-finger error when the device reports a match', async () => {
+    setupHappyWrites();
+
+    const promise = enrollFingerprint('192.168.1.201', 4370, {
+      uid: 5,
+      name: 'Member 10',
+      userId: '5',
+      timeoutMs: 200,
+    });
+
+    await vi.waitFor(() => expect(fakeSocket.listenerCount('data')).toBeGreaterThan(0));
+    fakeSocket.emit('data', statusPacket(5));
+
+    await expect(promise).rejects.toThrow(/duplicate/i);
   });
 });

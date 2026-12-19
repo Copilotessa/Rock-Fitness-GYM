@@ -13,9 +13,9 @@ export const config = {
   bridgeApiKey: process.env.BRIDGE_API_KEY,
   attendancePollMs: 20_000,
   commandPollMs: 7_000,
-  // How long the bridge waits, after remotely starting the on-device capture
-  // UI, for the member to finish scanning before it reports the enroll
-  // command as failed. Polled locally against the device at enrollScanPollMs.
+  // How long the bridge waits, after remotely triggering capture mode on the
+  // device, for the member to finish scanning before it reports the enroll
+  // command as failed.
   enrollScanTimeoutMs: 60_000,
   enrollScanPollMs: 2_000,
 };

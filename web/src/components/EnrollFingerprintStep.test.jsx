@@ -46,7 +46,7 @@ describe('EnrollFingerprintStep', () => {
     });
 
     expect(h.api).toHaveBeenCalledWith('/members/1/enroll-fingerprint', { method: 'POST' });
-    expect(screen.getByText(/have the member scan their finger/i)).toBeTruthy();
+    expect(screen.getByText(/press the SAME finger/i)).toBeTruthy();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2500);
@@ -92,5 +92,13 @@ describe('EnrollFingerprintStep', () => {
 
     expect(screen.getByText(/did not respond in time/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('shows already-enrolled state instead of a blank enroll button when deviceUserId is set', () => {
+    render(<EnrollFingerprintStep memberId={1} deviceUserId="7" />);
+
+    expect(screen.getByText(/fingerprint enrolled for device slot #7/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Re-enroll fingerprint' })).toBeTruthy();
+    expect(h.api).not.toHaveBeenCalled();
   });
 });

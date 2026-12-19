@@ -2,21 +2,23 @@ import { enrollFingerprint, deleteUser } from './zkDevice.js';
 import { getPendingCommands, postCommandResult } from './cloudClient.js';
 import { config } from './config.js';
 
-// Remotely opens the device's fingerprint-capture UI for the assigned uid
-// and waits (polling the device's own finger-template count) for staff to
-// actually scan the member's finger on it, up to enrollScanTimeoutMs.
+// Remotely triggers the device's fingerprint-capture mode for the assigned
+// uid and waits for the member to scan their finger (3 presses), up to
+// enrollScanTimeoutMs. No one needs to be at the device's own menu.
 async function runEnrollCommand(command) {
   const uid = Number(command.device_user_id);
+  console.log(`command loop: picked up enroll command ${command.id} (uid ${uid}), starting capture...`);
   try {
     await enrollFingerprint(config.k50Host, config.k50Port, {
       uid,
       name: `Member ${command.member_id}`,
       userId: String(uid),
       timeoutMs: config.enrollScanTimeoutMs,
-      pollMs: config.enrollScanPollMs,
     });
+    console.log(`command loop: enroll command ${command.id} (uid ${uid}) succeeded`);
     await postCommandResult(command.id, { status: 'done' });
   } catch (err) {
+    console.log(`command loop: enroll command ${command.id} (uid ${uid}) failed: ${err.message}`);
     try {
       await postCommandResult(command.id, { status: 'failed', errorMessage: err.message });
     } catch (postErr) {
