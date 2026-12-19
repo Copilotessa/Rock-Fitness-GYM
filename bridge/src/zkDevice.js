@@ -1,6 +1,7 @@
 import ZKLib from 'node-zklib';
 
 const CMD_USER_WRQ = 8;
+const CMD_DELETE_USER = 18;
 const CMD_STARTENROLL = 61;
 const CMD_CANCELCAPTURE = 62;
 const CMD_GET_FREE_SIZES = 50;
@@ -17,13 +18,28 @@ function buildUserRecord({ uid, role, password, name, cardno, userId }) {
   return buf;
 }
 
+// node-zklib rejects with a ZKError object (not an Error instance - no real
+// .message), so every caught err.message upstream of this file was coming
+// through as undefined. Normalize it here, once, so logs and error_message
+// fields actually say why the device call failed.
+function normalizeDeviceError(err) {
+  if (err instanceof Error) return err;
+  const message = (typeof err?.toast === 'function' && err.toast())
+    || err?.err?.message
+    || err?.err?.code
+    || String(err);
+  return new Error(message);
+}
+
 async function withDevice(host, port, fn) {
   const zk = new ZKLib(host, port, 10000, 4000);
-  await zk.createSocket();
   try {
+    await zk.createSocket();
     return await fn(zk);
+  } catch (err) {
+    throw normalizeDeviceError(err);
   } finally {
-    await zk.disconnect();
+    await zk.disconnect().catch(() => {});
   }
 }
 
@@ -56,6 +72,16 @@ export async function writeUser(host, port, { uid, name, userId }) {
     if (code !== CMD_ACK_OK) {
       throw new Error(`Device rejected user write (code ${code})`);
     }
+  });
+}
+
+// Removes a user (and their fingerprint template) from the device by uid, so
+// the slot can be reassigned to someone else.
+export async function deleteUser(host, port, uid) {
+  return withDevice(host, port, async (zk) => {
+    const payload = Buffer.alloc(2);
+    payload.writeUInt16LE(uid, 0);
+    await zk.executeCmd(CMD_DELETE_USER, payload);
   });
 }
 

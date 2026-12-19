@@ -1,4 +1,4 @@
-import { enrollFingerprint } from './zkDevice.js';
+import { enrollFingerprint, deleteUser } from './zkDevice.js';
 import { getPendingCommands, postCommandResult } from './cloudClient.js';
 import { config } from './config.js';
 
@@ -28,6 +28,22 @@ async function runEnrollCommand(command) {
   }
 }
 
+// Removes the member's fingerprint/uid record from the device so the slot
+// can be reassigned later.
+async function runDeleteCommand(command) {
+  const uid = Number(command.device_user_id);
+  try {
+    await deleteUser(config.k50Host, config.k50Port, uid);
+    await postCommandResult(command.id, { status: 'done' });
+  } catch (err) {
+    try {
+      await postCommandResult(command.id, { status: 'failed', errorMessage: err.message });
+    } catch (postErr) {
+      console.error(`command loop: failed to report result for command ${command.id}:`, postErr.message);
+    }
+  }
+}
+
 let cycleInFlight = false;
 
 export async function runCommandCycle() {
@@ -43,6 +59,7 @@ export async function runCommandCycle() {
     }
     for (const command of commands) {
       if (command.type === 'enroll') await runEnrollCommand(command);
+      else if (command.type === 'delete') await runDeleteCommand(command);
     }
   } finally {
     cycleInFlight = false;

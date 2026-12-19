@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../src/db/connection.js';
 import { resetDb, makeMember } from './helpers.js';
 import {
-  queueEnrollCommand, getPendingCommands, getCommandById, applyCommandResult,
+  queueEnrollCommand, queueDeleteCommand, getPendingCommands, getCommandById, applyCommandResult,
 } from '../src/modules/attendance/deviceCommands.service.js';
 
 beforeEach(async () => {
@@ -55,6 +55,32 @@ describe('queueEnrollCommand', () => {
   it('throws 404 for an unknown member', async () => {
     await markBridgeFresh();
     await expect(queueEnrollCommand(999999)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('reuses the same device user id on retry after a failed attempt', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const first = await queueEnrollCommand(memberId);
+    await applyCommandResult(first.commandId, { status: 'failed', errorMessage: 'scan timeout' });
+
+    const retry = await queueEnrollCommand(memberId);
+
+    expect(retry.deviceUserId).toBe(first.deviceUserId);
+  });
+
+  it('falls back to a new device user id if the previous slot was taken by someone else', async () => {
+    await markBridgeFresh();
+    const memberId = await makeMember();
+    const first = await queueEnrollCommand(memberId);
+    await applyCommandResult(first.commandId, { status: 'failed', errorMessage: 'scan timeout' });
+
+    // Someone else's enrollment grabs the now-free-looking slot in the meantime.
+    const otherMemberId = await makeMember({ member: { device_user_id: first.deviceUserId } });
+
+    const retry = await queueEnrollCommand(memberId);
+
+    expect(retry.deviceUserId).not.toBe(first.deviceUserId);
+    expect(otherMemberId).toBeTypeOf('number');
   });
 
   it('never assigns the same device user id to two members enrolled concurrently', async () => {
@@ -144,5 +170,68 @@ describe('applyCommandResult', () => {
     expect(command.error_message).toBeNull();
     const member = await db('members').where({ id: memberId }).first();
     expect(member.device_user_id).toBe(deviceUserId);
+  });
+});
+
+describe('queueDeleteCommand', () => {
+  it('inserts a pending delete command for a member with a device_user_id', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7' } });
+    const result = await queueDeleteCommand(memberId);
+    expect(result.deviceUserId).toBe('7');
+    const row = await db('device_commands').where({ id: result.commandId }).first();
+    expect(row.type).toBe('delete');
+    expect(row.status).toBe('pending');
+    expect(row.member_id).toBe(memberId);
+    expect(row.device_user_id).toBe('7');
+  });
+
+  it('no-ops for a member with no device_user_id', async () => {
+    const memberId = await makeMember();
+    const result = await queueDeleteCommand(memberId);
+    expect(result).toBeNull();
+    const rows = await db('device_commands').where({ member_id: memberId });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('throws 404 for an unknown member', async () => {
+    await expect(queueDeleteCommand(999999)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('does not require the bridge to be online', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7' } });
+    await expect(queueDeleteCommand(memberId)).resolves.not.toBeNull();
+  });
+});
+
+describe('applyCommandResult for delete commands', () => {
+  it('clears the member device_user_id when a delete command completes', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7' } });
+    const { commandId } = await queueDeleteCommand(memberId);
+
+    await applyCommandResult(commandId, { status: 'done' });
+
+    const member = await db('members').where({ id: memberId }).first();
+    expect(member.device_user_id).toBeNull();
+  });
+
+  it('does not clear device_user_id if the member was re-enrolled onto a different uid first', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7' } });
+    const { commandId } = await queueDeleteCommand(memberId);
+
+    await db('members').where({ id: memberId }).update({ device_user_id: '9' });
+    await applyCommandResult(commandId, { status: 'done' });
+
+    const member = await db('members').where({ id: memberId }).first();
+    expect(member.device_user_id).toBe('9');
+  });
+
+  it('leaves device_user_id untouched when a delete command fails', async () => {
+    const memberId = await makeMember({ member: { device_user_id: '7' } });
+    const { commandId } = await queueDeleteCommand(memberId);
+
+    await applyCommandResult(commandId, { status: 'failed', errorMessage: 'device unreachable' });
+
+    const member = await db('members').where({ id: memberId }).first();
+    expect(member.device_user_id).toBe('7');
   });
 });

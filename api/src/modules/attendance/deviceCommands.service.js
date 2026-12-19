@@ -31,7 +31,7 @@ async function isBridgeFresh() {
  * already serializes concurrent callers, so by the time a blocked transaction is unblocked and
  * reaches this read, it sees the other transaction's just-committed device_commands row.
  */
-async function nextDeviceUserId(trx) {
+async function usedDeviceUserIds(trx) {
   const memberRows = await trx('members').select('device_user_id').forUpdate();
   // Also a locking read (not a plain select): under REPEATABLE READ, a transaction's plain reads
   // are pinned to the snapshot taken at its *first* consistent read (the member lookup in
@@ -41,11 +41,14 @@ async function nextDeviceUserId(trx) {
   // still read a stale, pre-unblock view of device_commands and miss the uid the other
   // transaction just queued.
   const pendingRows = await trx('device_commands').where({ status: 'pending' }).select('device_user_id').forUpdate();
-  const used = new Set(
+  return new Set(
     [...memberRows, ...pendingRows]
       .filter((r) => r.device_user_id != null)
       .map((r) => Number(r.device_user_id)),
   );
+}
+
+function lowestFreeUid(used) {
   for (let uid = 1; uid <= MAX_DEVICE_USER_ID; uid += 1) {
     if (!used.has(uid)) return String(uid);
   }
@@ -59,7 +62,19 @@ export async function queueEnrollCommand(memberId) {
     if (!(await isBridgeFresh())) {
       throw new AppError(400, 'BRIDGE_OFFLINE', 'Fingerprint bridge is not connected');
     }
-    const deviceUserId = member.device_user_id || await nextDeviceUserId(trx);
+    const used = await usedDeviceUserIds(trx);
+    let deviceUserId = member.device_user_id;
+    if (!deviceUserId) {
+      // A previous attempt for this member (e.g. one that failed) never got to write
+      // members.device_user_id, so retry the same slot it was assigned rather than handing
+      // out a new one — as long as nobody else has since taken it.
+      const lastCommand = await trx('device_commands')
+        .where({ member_id: memberId })
+        .orderBy('id', 'desc')
+        .first();
+      const previousUid = lastCommand ? Number(lastCommand.device_user_id) : null;
+      deviceUserId = (previousUid && !used.has(previousUid)) ? String(previousUid) : lowestFreeUid(used);
+    }
     const [commandId] = await trx('device_commands').insert({
       type: 'enroll',
       member_id: memberId,
@@ -67,6 +82,25 @@ export async function queueEnrollCommand(memberId) {
       status: 'pending',
     });
     return { commandId, deviceUserId };
+  });
+}
+
+// Queues a device-side removal of a member's fingerprint/uid record. Unlike
+// enrolling, this doesn't require the bridge to be currently online - it's a
+// fire-and-forget cleanup the bridge will pick up whenever it next polls.
+// No-op when the member has no device_user_id (nothing to remove).
+export async function queueDeleteCommand(memberId) {
+  return db.transaction(async (trx) => {
+    const member = await trx('members').where({ id: memberId }).first();
+    if (!member) throw new AppError(404, 'NOT_FOUND', 'Member not found');
+    if (!member.device_user_id) return null;
+    const [commandId] = await trx('device_commands').insert({
+      type: 'delete',
+      member_id: memberId,
+      device_user_id: member.device_user_id,
+      status: 'pending',
+    });
+    return { commandId, deviceUserId: member.device_user_id };
   });
 }
 
@@ -102,7 +136,15 @@ export async function applyCommandResult(id, { status, errorMessage = null }) {
     if (status === 'done') {
       const command = await trx('device_commands').where({ id }).first();
       if (command.member_id) {
-        await trx('members').where({ id: command.member_id }).update({ device_user_id: command.device_user_id });
+        if (command.type === 'delete') {
+          // Only clear the slot if it still points at the uid we just deleted -
+          // the member may have already been re-enrolled onto a different uid.
+          await trx('members')
+            .where({ id: command.member_id, device_user_id: command.device_user_id })
+            .update({ device_user_id: null });
+        } else {
+          await trx('members').where({ id: command.member_id }).update({ device_user_id: command.device_user_id });
+        }
       }
     }
   });

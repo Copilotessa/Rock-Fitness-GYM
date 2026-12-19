@@ -4,6 +4,7 @@ import { recordAudit } from '../audit/audit.service.js';
 import { getSettings } from '../settings/settings.service.js';
 import { addDays, diffDays, computeStatus, nextCycleExpiry, todayStr } from './lifecycle.js';
 import { getMember } from './members.service.js';
+import { queueDeleteCommand } from '../attendance/deviceCommands.service.js';
 
 export async function lockMember(trx, id) {
   const row = await trx('members').where({ id }).forUpdate().first();
@@ -242,6 +243,9 @@ export async function deactivateMember(memberId, actor) {
       trx,
     );
   });
+  // Runs after the status-change transaction commits (its own transaction,
+  // run separately to avoid locking the same members row twice at once).
+  await queueDeleteCommand(memberId);
   return getMember(memberId);
 }
 
