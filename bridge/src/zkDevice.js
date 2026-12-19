@@ -173,18 +173,27 @@ export async function enrollFingerprint(host, port, { uid, name, userId, timeout
 
     const zklibTcp = zk.zklibTcp;
 
+    // pyzk's enroll_user() cancels any in-progress capture, then explicitly
+    // puts the device into verify mode before STARTENROLL - skipping this
+    // leaves the device in a state that rejects STARTENROLL outright (ACK_ERROR).
     await zk.executeCmd(CMD_CANCELCAPTURE, '');
+    await zk.executeCmd(CMD_STARTVERIFY, '');
 
     const payload = Buffer.alloc(26);
     payload.write(String(userId), 0, 24, 'ascii');
     payload.writeInt8(0, 24); // temp_id - always 0, this is a single-template enroll
-    payload.writeInt8(1, 25); // flag - 1 triggers capture on this connection
+    payload.writeInt8(0, 25); // reserved - pyzk packs a literal 0 here, not a flag
 
     const startReply = await zk.executeCmd(CMD_STARTENROLL, payload);
     const startCode = startReply.readUInt16LE(0);
     if (startCode !== CMD_ACK_OK) {
       throw new Error(`Device rejected enroll start (code ${startCode})`);
     }
+
+    // Registers for the async capture-progress events the device pushes next.
+    const regEventPayload = Buffer.alloc(4);
+    regEventPayload.writeUInt32LE(1, 0);
+    await zk.executeCmd(CMD_REG_EVENT, regEventPayload);
 
     try {
       await waitForEnrollResult(zklibTcp, timeoutMs);
