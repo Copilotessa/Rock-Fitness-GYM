@@ -163,11 +163,14 @@ function waitForEnrollResult(zklibTcp, timeoutMs) {
 
 // Puts the device into a genuine remote capture session and waits for the
 // member to scan their finger, instead of requiring staff to trigger the
-// scan on the device's own menu. Ported from pyzk's enroll_user(), which is
-// known to work against real ZKTeco capture-enabled firmware - the original
-// hand-rolled CMD_STARTENROLL attempt here used the wrong payload shape and
-// polled an unrelated command mid-capture, which likely reset the device's
-// capture state before it ever got a real scan.
+// scan on the device's own menu. Matches pyzk's enroll_user() exactly (read
+// from github.com/fananimi/pyzk, zk/base.py) - a prior version of this
+// function called CMD_STARTVERIFY before CMD_STARTENROLL and sent a reserved
+// payload byte of 0; pyzk does neither. verify_user() is only called AFTER
+// the capture finishes, to put the device back into verify mode, and the
+// payload's reserved byte is a literal 1 (pack('<24sbb', user_id, temp_id, 1)),
+// not 0. Sending STARTVERIFY first puts the device into a mode that then
+// rejects a STARTENROLL on the same session with ACK_ERROR (code 2001).
 export async function enrollFingerprint(host, port, { uid, name, userId, timeoutMs }) {
   return withDevice(host, port, async (zk) => {
     const record = buildUserRecord({
@@ -186,16 +189,12 @@ export async function enrollFingerprint(host, port, { uid, name, userId, timeout
 
     const zklibTcp = zk.zklibTcp;
 
-    // pyzk's enroll_user() cancels any in-progress capture, then explicitly
-    // puts the device into verify mode before STARTENROLL - skipping this
-    // leaves the device in a state that rejects STARTENROLL outright (ACK_ERROR).
     await zk.executeCmd(CMD_CANCELCAPTURE, '');
-    await zk.executeCmd(CMD_STARTVERIFY, '');
 
     const payload = Buffer.alloc(26);
     payload.write(String(userId), 0, 24, 'ascii');
     payload.writeInt8(0, 24); // temp_id - always 0, this is a single-template enroll
-    payload.writeInt8(0, 25); // reserved - pyzk packs a literal 0 here, not a flag
+    payload.writeInt8(1, 25); // pyzk packs a literal 1 here, not a flag
 
     const startReply = await zk.executeCmd(CMD_STARTENROLL, payload);
     const startCode = startReply.readUInt16LE(0);
@@ -203,14 +202,10 @@ export async function enrollFingerprint(host, port, { uid, name, userId, timeout
       throw new Error(`Device rejected enroll start (code ${startCode})`);
     }
 
-    // Registers for the async capture-progress events the device pushes next.
-    const regEventPayload = Buffer.alloc(4);
-    regEventPayload.writeUInt32LE(1, 0);
-    await zk.executeCmd(CMD_REG_EVENT, regEventPayload);
-
     try {
       await waitForEnrollResult(zklibTcp, timeoutMs);
     } finally {
+      // pyzk's post-enroll cleanup: reg_event(0), cancel_capture(), verify_user().
       await zk.executeCmd(CMD_REG_EVENT, Buffer.alloc(4)).catch(() => {});
       await zk.executeCmd(CMD_CANCELCAPTURE, '').catch(() => {});
       await zk.executeCmd(CMD_STARTVERIFY, '').catch(() => {});
