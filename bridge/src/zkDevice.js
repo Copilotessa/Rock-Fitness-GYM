@@ -35,7 +35,20 @@ function normalizeDeviceError(err) {
   return new Error(message);
 }
 
-async function withDevice(host, port, fn) {
+// The K50 (like most ZK devices) only accepts one active TCP session. The
+// attendance loop and command loop run on independent timers, so without
+// serializing here they can both connect at once - the device then rejects
+// commands on either connection (observed live as STARTENROLL failing with
+// ACK_ERROR while the attendance loop's connection succeeded in between).
+let deviceQueue = Promise.resolve();
+
+function withDevice(host, port, fn) {
+  const task = deviceQueue.then(() => connectAndRun(host, port, fn));
+  deviceQueue = task.then(() => {}, () => {});
+  return task;
+}
+
+async function connectAndRun(host, port, fn) {
   const zk = new ZKLib(host, port, 10000, 4000);
   try {
     await zk.createSocket();
